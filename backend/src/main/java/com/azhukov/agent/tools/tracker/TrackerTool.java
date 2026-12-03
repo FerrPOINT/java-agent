@@ -32,11 +32,14 @@ import java.util.Set;
 
 @AgentTool(
     name = TrackerTool.NAME,
-    description = "Use the Tracker assignment in this Fleet run. Read context, lifecycle, current requirements "
-        + "or discussion. Follow discussion next_after and snapshot together. Start the assigned stage with start, "
+    description = "Use the Tracker assignment in this Fleet run. Read context, lifecycle, requirements, "
+        + "confirmation, original input, questions or discussion. Follow discussion next_after and snapshot together. "
+        + "Use publish_requirements to save a PM draft revision and let the owner confirm it in Tracker. "
+        + "Start the assigned stage with start, "
         + "which uses a stable key. Use comment for a stage comment, propose_result for a delivery result, "
         + "or complete_draft for PM completion after an accepted Workflow report. Use the corresponding "
-        + "receipt action and original key after an unknown write outcome.",
+        + "receipt action and original key after an unknown write outcome. For publishing requirements, "
+        + "read requirements first and reconcile an unknown response using the original revision, document and key.",
     toolset = TrackerTool.NAME
 )
 @Component
@@ -97,7 +100,11 @@ public class TrackerTool implements ToolHandler {
             String route = authority.route();
             String key = "java-stage-start:" + scope.executionId();
             Mutation mutation = Mutation.forAction(args.action());
-            if (mutation == null && (args.operationKey() != null || args.document() != null)) {
+            boolean publishesRequirements = "publish_requirements".equals(args.action());
+            if (mutation == null && !publishesRequirements && (args.operationKey() != null || args.document() != null)) {
+                throw new IllegalArgumentException();
+            }
+            if (!publishesRequirements && args.expectedRequirementRevision() != null) {
                 throw new IllegalArgumentException();
             }
             if (!"discussion".equals(args.action()) && (args.after() != null || args.snapshot() != null)) {
@@ -135,7 +142,11 @@ public class TrackerTool implements ToolHandler {
             return switch (args.action()) {
                 case "context" -> result(context, token);
                 case "lifecycle" -> result(lifecycle(route, token, scope), token);
+                case "input" -> result(read(route + "pm-draft-input", token), token);
+                case "questions" -> result(read(route + "clarifications", token), token);
                 case "requirements" -> result(read(route + "requirements", token), token);
+                case "confirmation" -> confirmation(route, token, scope, context);
+                case "publish_requirements" -> publishRequirements(route, token, scope, context, args);
                 case "discussion" -> discussion(route, token, scope, args);
                 case "start" -> start(route, token, scope, context, key);
                 default -> ToolResult.fail("Unsupported Tracker operation");
@@ -226,6 +237,57 @@ public class TrackerTool implements ToolHandler {
             return ToolResult.fail("Tracker returned a different discussion");
         }
         return result(page, token);
+    }
+
+    private ToolResult publishRequirements(String route, String token, TrackerRunScope scope, JsonNode context,
+                                           TrackerArgs args) throws IOException, InterruptedException {
+        requireOperationKey(args.operationKey());
+        if (args.document() == null || !args.document().isObject()) {
+            throw new IllegalArgumentException();
+        }
+        Long expected = args.expectedRequirementRevision();
+        if (expected != null && (expected < 1 || expected >= 9_007_199_254_740_991L)) {
+            throw new IllegalArgumentException();
+        }
+        if (!"Draft".equals(context.path("stage").asText()) || !"InProgress".equals(context.path("status").asText())) {
+            return ToolResult.fail("Publishing requirements requires the assigned PM Draft in progress");
+        }
+        ObjectNode body = json.createObjectNode().put("idempotency_key", args.operationKey());
+        if (expected == null) {
+            body.putNull("expected_requirement_revision");
+        } else {
+            body.put("expected_requirement_revision", expected);
+        }
+        body.set("document", args.document());
+        body.set("fence", machineFence(scope));
+        JsonNode revision = post(route + "requirements", token, body);
+        if (positive(revision.path("revision")) != (expected == null ? 1 : expected + 1)
+            || !scope.machineSubject().equals(revision.path("author_subject").asText())
+            || !sha256(revision.path("content_hash").asText())
+            || args.document().properties().stream().anyMatch(field -> !field.getValue().equals(revision.get(field.getKey())))) {
+            return ToolResult.fail("Tracker requirements differ from the submitted revision");
+        }
+        return result(revision, token);
+    }
+
+    private ToolResult confirmation(String route, String token, TrackerRunScope scope, JsonNode context)
+            throws IOException, InterruptedException {
+        JsonNode currentRevision = context.path("requirement_revision");
+        if (currentRevision.isMissingNode() || currentRevision.isNull()) {
+            return ToolResult.fail("Tracker has no published requirements to confirm");
+        }
+        long revision = positive(currentRevision);
+        JsonNode confirmation = read(route + "requirements/" + revision + "/confirmation", token);
+        String hash = context.path("content_hash").asText();
+        if (!scope.taskId().equals(confirmation.path("task_id").asText())
+            || !TrackerRunScope.canonicalId(confirmation.path("id").asText())
+            || positive(confirmation.path("revision")) != revision
+            || !sha256(hash) || !hash.equals(confirmation.path("content_hash").asText())
+            || !context.path("owner_subject").isTextual()
+            || !context.path("owner_subject").equals(confirmation.path("owner_subject"))) {
+            return ToolResult.fail("Tracker returned a different requirements confirmation");
+        }
+        return result(confirmation, token);
     }
 
     private ToolResult start(String route, String token, TrackerRunScope scope, JsonNode context, String key)
@@ -506,7 +568,8 @@ public class TrackerTool implements ToolHandler {
 
     public record TrackerArgs(
         @ToolParam(description = "Assigned Tracker operation",
-            enumValues = {"context", "lifecycle", "requirements", "discussion", "start", "start_receipt",
+            enumValues = {"context", "lifecycle", "input", "questions", "requirements", "confirmation",
+                "publish_requirements", "discussion", "start", "start_receipt",
                 "comment", "comment_receipt", "propose_result", "result_receipt", "complete_draft", "completion_receipt"})
         String action,
         @ToolParam(description = "Discussion next_after UUID for the next page", required = false)
@@ -515,10 +578,14 @@ public class TrackerTool implements ToolHandler {
         @ToolParam(description = "Original discussion snapshot UUID on later pages", required = false)
         String snapshot,
         @JsonProperty("operation_key")
-        @ToolParam(description = "Original key for comment or PM completion. Result uses its assignment key.",
+        @ToolParam(description = "Original key for requirements publication, comment or PM completion. Result uses its assignment key.",
             required = false)
         String operationKey,
-        @ToolParam(description = "Tracker document. comment: body. propose_result: workflow_receipt and result. "
+        @JsonProperty("expected_requirement_revision")
+        @ToolParam(description = "Revision observed before publishing requirements. Omit only for the initial publication.", required = false)
+        Long expectedRequirementRevision,
+        @ToolParam(description = "Tracker document. publish_requirements: complete requirements document. "
+            + "comment: body. propose_result: workflow_receipt and result. "
             + "complete_draft: workflow_execution_ref, workflow_operation_key and workflow_result_version.",
             required = false)
         JsonNode document
