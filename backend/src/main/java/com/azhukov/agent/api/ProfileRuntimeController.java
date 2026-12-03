@@ -13,6 +13,8 @@ import com.azhukov.agent.service.ProfileService;
 import com.azhukov.agent.tools.workflow.ProjectWorkflowTool;
 import com.azhukov.agent.tools.tracker.TrackerTool;
 import com.azhukov.agent.tools.forge.ForgeTool;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.sun.management.OperatingSystemMXBean;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.lang.management.ManagementFactory;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -44,10 +47,28 @@ public class ProfileRuntimeController {
     private final ForgeTool forge;
 
     @GetMapping
-    public Map<String, Object> state(@PathVariable String profile) {
+    public ResponseEntity<Map<String, Object>> state(@PathVariable String profile) {
         requireNamedProfile(profile);
-        return Map.of("profile", profile, "state", runtime.namedWorkerState(profile));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
+            "profile", profile,
+            "state", runtime.namedWorkerState(profile),
+            "application_resources", applicationResources()));
     }
+
+    private static ApplicationResources applicationResources() {
+        var operatingSystem = ManagementFactory.getOperatingSystemMXBean();
+        double load = operatingSystem instanceof OperatingSystemMXBean process ? process.getProcessCpuLoad() : -1;
+        var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+        return new ApplicationResources(
+            load >= 0 && load <= 1 ? load * 100 : null,
+            heap.getUsed(),
+            heap.getMax() > 0 ? heap.getMax() : null);
+    }
+
+    public record ApplicationResources(
+        @JsonProperty("cpu_percent") Double cpuPercent,
+        @JsonProperty("heap_used_bytes") long heapUsedBytes,
+        @JsonProperty("heap_max_bytes") Long heapMaxBytes) {}
 
     @GetMapping("/workflow-identity")
     public ResponseEntity<Map<String, Object>> workflowIdentity(@PathVariable String profile) {
