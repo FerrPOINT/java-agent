@@ -106,6 +106,16 @@ class SkillsDashboardControllerTest {
     }
 
     @Test
+    void expiredCentralAccessCannotReadSkills() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, java.time.Instant.now().plusSeconds(60), System.nanoTime() - 1));
+        skillManager.saveSkill("dashboard-skill", SKILL_MD.formatted("dashboard-skill", "dashboard-skill"));
+        mockMvc.perform(get("/api/skills")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/skills/content").param("name", "dashboard-skill"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     void listSkillsReturnsDesktopShapeWithEnabledUsageAndProvenance() throws Exception {
         skillManager.put(info("zeta", "Z skill", "tools", 1, 2, "AGENT_CREATED", false));
         skillManager.put(info("alpha", "A skill", "core", 4, 5, "BUILTIN", false));

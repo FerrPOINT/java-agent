@@ -81,6 +81,7 @@ public class SkillsDashboardController {
         @PathVariable(name = "profile", required = false) String pathProfile,
         @RequestParam(name = "profile", required = false) String queryProfile
     ) {
+        UserContext.requireCurrentAccess();
         ProfileResolution profile = resolveProfileScope(pathProfile, queryProfile, null);
         if (profile.error() != null) {
             return profile.error();
@@ -149,6 +150,7 @@ public class SkillsDashboardController {
         @RequestParam String name,
         @RequestParam(name = "profile", required = false) String queryProfile
     ) {
+        UserContext.requireCurrentAccess();
         if (blank(name)) {
             return badRequest("name is required");
         }
