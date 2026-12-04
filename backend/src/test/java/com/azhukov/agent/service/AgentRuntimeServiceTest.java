@@ -170,11 +170,15 @@ class AgentRuntimeServiceTest {
         when(provider.applyBatch(eq("owner"), eq("memory"), org.mockito.ArgumentMatchers.anyList(),
             org.mockito.ArgumentMatchers.anyMap())).thenAnswer(invocation -> {
                 jdbc.update("INSERT INTO marker VALUES (1)");
-                return "rejected";
+                throw new IllegalStateException("rejected");
             });
-        var gate = new WriteApprovalGate(repository, provider, new AgentProperties());
         var manager = new org.springframework.jdbc.datasource.DataSourceTransactionManager(source);
         var attributes = new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource();
+        var providerProxy = new org.springframework.aop.framework.ProxyFactory(provider);
+        var required = new org.springframework.transaction.interceptor.MatchAlwaysTransactionAttributeSource();
+        required.setTransactionAttribute(new org.springframework.transaction.interceptor.DefaultTransactionAttribute());
+        providerProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, required));
+        var gate = new WriteApprovalGate(repository, (MemoryProvider) providerProxy.getProxy(), new AgentProperties());
         var gateProxy = new org.springframework.aop.framework.ProxyFactory(gate);
         gateProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, attributes));
         org.springframework.test.util.ReflectionTestUtils.setField(agentRuntimeService, "writeApprovalGate", gateProxy.getProxy());
