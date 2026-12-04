@@ -606,6 +606,8 @@ class MemoryToolTest {
         var result = tool.execute("{\"target\":\"memory\",\"operations\":[null]}", LAST_MSG, SESSION);
         assertThat(result.success()).isFalse();
         assertThat(errorJson(result).path("error").asText()).contains("operations must contain objects");
+        String modelPayload = new com.azhukov.agent.core.agent.ToolResultFormatter().formatResult(result);
+        assertThat(MAPPER.readTree(modelPayload).path("error").asText()).contains("operations must contain objects");
         verify(writeApprovalGate, never()).stageWrite(anyString(), anyString(), anyString(), anyString(),
             org.mockito.ArgumentMatchers.any(), anyString(), anyString());
         verify(memoryProvider, never()).applyBatch(anyString(), anyString(), anyList(), anyMap());
