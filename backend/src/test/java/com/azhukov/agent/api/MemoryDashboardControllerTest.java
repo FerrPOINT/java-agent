@@ -68,6 +68,33 @@ class MemoryDashboardControllerTest {
     }
 
     @Test
+    void centralAdminSeesAndResetsOwnMemoryRatherThanDefaultUsersMemory() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, java.time.Instant.now().plusSeconds(60),
+            System.nanoTime() + 60_000_000_000L));
+        memoryProvider.memory.add("default protected");
+        memoryProvider.memoryFor("human-fixture").add("own fact");
+        mockMvc.perform(get("/api/memory"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.builtin_files.memory").value("own fact".length()));
+        mockMvc.perform(post("/api/memory/reset").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"target\":\"memory\"}"))
+            .andExpect(status().isOk());
+        assertThat(memoryProvider.memory).containsExactly("default protected");
+        assertThat(memoryProvider.memoryFor("human-fixture")).isEmpty();
+    }
+
+    @Test
+    void nativeAdminUsesDefaultMemoryOwnerLikeSessionCreation() throws Exception {
+        UserContext.set("native-admin", UserContext.ROLE_ADMIN);
+        memoryProvider.memory.add("default fact");
+        memoryProvider.memoryFor("native-admin").add("other fact");
+        mockMvc.perform(get("/api/memory"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.builtin_files.memory").value("default fact".length()));
+    }
+
+    @Test
     void statusReturnsHermesDashboardShapeForBuiltinMemory() throws Exception {
         memoryProvider.memory.addAll(List.of("first memory", "second memory"));
         memoryProvider.user.add("profile fact");

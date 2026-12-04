@@ -99,8 +99,7 @@ public class MemoryController {
      * in dev/no-auth mode.
      */
     private static String currentUser() {
-        String scoped = UserContext.scopeUserId();
-        return scoped != null ? scoped : "default";
+        return UserContext.effectiveUserId("default");
     }
 
     /**
