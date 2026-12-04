@@ -73,6 +73,10 @@ public class ProfileRequestScope implements WebMvcConfigurer {
                     default -> ProfileDatabaseScope.enter("default");
                 };
             }
+            if (com.azhukov.agent.api.LearningDashboardController.class.isAssignableFrom(method.getBeanType())
+                && ("editNode".equals(method.getMethod().getName()) || "deleteNode".equals(method.getMethod().getName()))) {
+                return null;
+            }
             if (SessionCrudController.class.isAssignableFrom(method.getBeanType())
                 && "pruneSessions".equals(method.getMethod().getName())) {
                 // The controller scopes the operation using its validated body.

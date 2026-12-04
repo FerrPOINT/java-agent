@@ -342,6 +342,50 @@ class SkillsDashboardControllerTest {
     }
 
     @Test
+    void learningEditorUsesRealNamedProfileSkills() throws Exception {
+        ProfileService profiles = profileService();
+        profiles.createProfile(new ProfileService.CreateProfileRequest(
+            "worker_alpha", null, false, false, true, null, null, null, null));
+        writeProfileSkill(profiles, "worker_alpha", "worker-skill");
+        String original = SKILL_MD.formatted("worker-skill", "worker-skill");
+        String changed = original.replace("Do the thing.", "Do the scoped thing.");
+        skillManager.saveSkill("worker-skill", original);
+        var scopedSkills = new ProfileSkills(profiles, new ProfileInstructions(properties, profiles,
+            new com.fasterxml.jackson.databind.ObjectMapper()));
+        class TestRegistry extends org.springframework.web.servlet.config.annotation.InterceptorRegistry {
+            List<Object> registered() { return getInterceptors(); }
+        }
+        var registry = new TestRegistry();
+        new com.azhukov.agent.config.ProfileRequestScope(properties).addInterceptors(registry);
+        MockMvc learning = MockMvcBuilders.standaloneSetup(new LearningDashboardController(skillManager,
+                mock(com.azhukov.agent.core.memory.MemoryProvider.class), scopedSkills, profiles))
+            .setControllerAdvice(new GlobalExceptionHandler())
+            .addInterceptors(registry.registered().stream()
+                .filter(org.springframework.web.servlet.HandlerInterceptor.class::isInstance)
+                .map(org.springframework.web.servlet.HandlerInterceptor.class::cast)
+                .toArray(org.springframework.web.servlet.HandlerInterceptor[]::new))
+            .build();
+        learning.perform(put("/api/learning/node").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"worker-skill\",\"profile\":\"worker_alpha\",\"content\":\"" + escaped(changed) + "\"}"))
+            .andExpect(status().isOk());
+        assertThat(Files.readString(profiles.profilePath("worker_alpha").resolve("skills/worker-skill/SKILL.md")))
+            .isEqualTo(changed);
+        assertThat(skillManager.getSkill("worker-skill")).isEqualTo(original);
+        learning.perform(get("/api/learning/node").param("profile", "worker_alpha").param("id", "worker-skill"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.content").value(changed));
+        learning.perform(put("/api/learning/node").param("profile", "default").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"worker-skill\",\"profile\":\"worker_alpha\",\"content\":\"" + escaped(original) + "\"}"))
+            .andExpect(status().isBadRequest());
+        learning.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/learning/node")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"worker-skill\",\"profile\":\"worker_alpha\"}"))
+            .andExpect(status().isNotImplemented());
+        assertThat(Files.readString(profiles.profilePath("worker_alpha").resolve("skills/worker-skill/SKILL.md")))
+            .isEqualTo(changed);
+        assertThat(skillManager.getSkill("worker-skill")).isEqualTo(original);
+    }
+
+    @Test
     void profileScopedToggleWritesTargetProfileConfigOnly() throws Exception {
         ProfileService profileService = profileService();
         profileService.createProfile(new ProfileService.CreateProfileRequest(
