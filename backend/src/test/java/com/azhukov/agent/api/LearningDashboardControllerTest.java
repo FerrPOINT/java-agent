@@ -46,6 +46,16 @@ class LearningDashboardControllerTest {
     }
 
     @Test
+    void expiredCentralAccessCannotReadLearningGraphOrNode() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, Instant.now().plusSeconds(60), System.nanoTime() - 1));
+        skillManager.saveSkill("debug-skill", "private content");
+        mockMvc.perform(get("/api/learning/graph")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/learning/node").param("id", "debug-skill"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     void regularUserCannotMutateLearningNodes() throws Exception {
         UserContext.set("user-a", UserContext.ROLE_USER);
         skillManager.saveSkill("debug-skill", "body");

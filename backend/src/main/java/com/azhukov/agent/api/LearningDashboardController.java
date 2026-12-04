@@ -51,6 +51,7 @@ public class LearningDashboardController {
 
     @GetMapping("/graph")
     public Map<String, Object> graph(@RequestParam(name = "profile", required = false) String profile) {
+        UserContext.requireCurrentAccess();
         List<SkillManager.SkillInfo> skills = skillManager.listSkills().stream()
             .filter(skill -> !skill.archived())
             .filter(skill -> !skill.disabled())
@@ -114,6 +115,7 @@ public class LearningDashboardController {
         @RequestParam(name = "id") String id,
         @RequestParam(name = "profile", required = false) String profile
     ) {
+        UserContext.requireCurrentAccess();
         NodeRef ref = parseNodeRef(id);
         if (ref.kind() == NodeKind.MEMORY) {
             MemoryEntry entry = memoryEntry(ref);
