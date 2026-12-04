@@ -39,8 +39,7 @@ public class LearningDashboardController {
     private final MemoryProvider memoryProvider;
 
     private String memoryUserId() {
-        String userId = UserContext.scopeUserId();
-        return userId != null ? userId : AgentProperties.DEFAULT_USER_ID;
+        return UserContext.effectiveUserId(AgentProperties.DEFAULT_USER_ID);
     }
 
     private void requireAdminLearningWriteAccess() {

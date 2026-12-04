@@ -75,6 +75,18 @@ class LearningDashboardControllerTest {
     }
 
     @Test
+    void centralAdminLearningGraphUsesOwnMemory() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, Instant.now().plusSeconds(60),
+            System.nanoTime() + 60_000_000_000L));
+        memoryProvider.memory.add("default protected");
+        memoryProvider.store("human-fixture", "user", "own memory");
+        mockMvc.perform(get("/api/learning/graph"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.memory[0].body").value("own memory"));
+    }
+
+    @Test
     void regularUserCannotReadOrChangeDefaultUserMemory() throws Exception {
         memoryProvider.memory.add("default-only");
         UserContext.set("user-a", UserContext.ROLE_USER);
