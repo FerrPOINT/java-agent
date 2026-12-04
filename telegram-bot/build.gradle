@@ -79,7 +79,7 @@ dependencies {
     // and backend Flyway resources, without a production backend dependency.
     testImplementation project(path: ':backend', configuration: 'identityOwnerTestElements')
     testImplementation 'org.springframework.boot:spring-boot-webmvc-test'
-    testImplementation 'org.apache.groovy:groovy-test:6.0.0'
+    testImplementation 'org.apache.groovy:groovy-test:6.0.1'
     runtimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
