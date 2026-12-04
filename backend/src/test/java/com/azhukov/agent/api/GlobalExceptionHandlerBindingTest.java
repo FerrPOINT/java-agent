@@ -119,6 +119,15 @@ class GlobalExceptionHandlerBindingTest {
     }
 
     @Test
+    void emptyAccessDenialMessageIsSafeForJsonAndSse() throws Exception {
+        mvc.perform(get("/access-denied-empty"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("Access denied"));
+        MvcResult result = mvc.perform(get("/access-denied-empty").accept(MediaType.TEXT_EVENT_STREAM))
+            .andExpect(status().isForbidden()).andReturn();
+        assertThat(result.getResponse().getContentAsString()).contains("event:error", "Access denied");
+    }
+
+    @Test
     void customHttpStatusIsPreservedForJsonAndSse() throws Exception {
         mvc.perform(get("/custom-status"))
             .andExpect(status().is(499))
@@ -229,6 +238,11 @@ class GlobalExceptionHandlerBindingTest {
         void customStatus() {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatusCode.valueOf(499), "Client closed request");
+        }
+
+        @GetMapping("/access-denied-empty")
+        void accessDeniedEmpty() {
+            throw new org.springframework.security.access.AccessDeniedException(null);
         }
 
         @GetMapping("/access-denied")
