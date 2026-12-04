@@ -600,6 +600,17 @@ class MemoryToolTest {
         verify(memoryProvider, never()).applyBatch(anyString(), anyString(), anyList(), anyMap());
     }
 
+    @Test
+    void malformedBatchItemIsNotQueuedForApproval() throws Exception {
+        var tool = new MemoryTool(memoryProvider, writeApprovalGate);
+        var result = tool.execute("{\"target\":\"memory\",\"operations\":[null]}", LAST_MSG, SESSION);
+        assertThat(result.success()).isFalse();
+        assertThat(errorJson(result).path("error").asText()).contains("operations must contain objects");
+        verify(writeApprovalGate, never()).stageWrite(anyString(), anyString(), anyString(), anyString(),
+            org.mockito.ArgumentMatchers.any(), anyString(), anyString());
+        verify(memoryProvider, never()).applyBatch(anyString(), anyString(), anyList(), anyMap());
+    }
+
     private static JsonNode okJson(ToolResult result) throws Exception {
         assertThat(result.success()).isTrue();
         assertThat(result.content()).isNotBlank();

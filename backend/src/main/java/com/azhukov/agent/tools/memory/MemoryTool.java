@@ -186,6 +186,9 @@ public class MemoryTool implements ToolHandler {
         if (operations.isEmpty()) {
             return buildErrorResponse(session, target, "operations list is empty.");
         }
+        if (operations.stream().anyMatch(java.util.Objects::isNull)) {
+            return buildErrorResponse(session, target, "operations must contain objects.");
+        }
 
         // S3: Write approval gate
         String origin = WriteContext.effectiveExecutionContext();
@@ -199,13 +202,8 @@ public class MemoryTool implements ToolHandler {
         List<MemoryProvider.MemoryBatchOperation> batch = new ArrayList<>(operations.size());
         for (MemoryOperation op : operations) {
             // Hermes parity (memory_tool.py:626): accept new_text as alias for content in batch ops.
-            String opContent = (op != null && op.content() != null && !op.content().isBlank())
-                ? op.content()
-                : (op != null ? op.new_text() : null);
-            batch.add(new MemoryProvider.MemoryBatchOperation(
-                op == null ? null : op.action(),
-                opContent,
-                op == null ? null : op.old_text()));
+            String opContent = op.content() != null && !op.content().isBlank() ? op.content() : op.new_text();
+            batch.add(new MemoryProvider.MemoryBatchOperation(op.action(), opContent, op.old_text()));
         }
         try {
             String error = memoryProvider.applyBatch(memoryUserId, target, batch, provenance);
