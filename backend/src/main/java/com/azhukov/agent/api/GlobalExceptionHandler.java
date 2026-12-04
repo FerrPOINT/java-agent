@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
 
     // ExceptionHandlerExceptionResolver does not support SseEmitter return values.
     // A terminal event is synchronous and must retain its error status and SSE framing.
-    private ResponseEntity<String> sseErrorEvent(HttpStatus status, String type, String message) {
+    private ResponseEntity<String> sseErrorEvent(org.springframework.http.HttpStatusCode status, String type, String message) {
         String json;
         try {
             // rev-75: use ObjectMapper for proper JSON escaping instead of manual
@@ -258,10 +258,20 @@ public class GlobalExceptionHandler {
      * falling into the generic 500 handler, which masked RBAC denials.
      */
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<?> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex,
+                                                   HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> response = handleResponseStatus(ex);
+        if (!requestsSse(request)) return response;
+        Map<String, Object> body = response.getBody();
+        return sseErrorEvent(response.getStatusCode(), (String) body.get("type"), (String) body.get("error"));
+    }
+
     public ResponseEntity<Map<String, Object>> handleResponseStatus(
             org.springframework.web.server.ResponseStatusException ex) {
-        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
-        String message = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
+        org.springframework.http.HttpStatusCode status = ex.getStatusCode();
+        HttpStatus knownStatus = HttpStatus.resolve(status.value());
+        String message = ex.getReason() != null ? ex.getReason()
+            : knownStatus != null ? knownStatus.getReasonPhrase() : "HTTP " + status.value();
         if (status.is5xxServerError()) {
             log.warn("ResponseStatusException {}: {}", status, message);
         } else {

@@ -90,7 +90,11 @@ public class ProfileRequestScope implements WebMvcConfigurer {
 
         private ProfileDatabaseScope.Binding directScope(String value) {
             String profile = value == null || value.isBlank() ? "default" : value.trim().toLowerCase(Locale.ROOT);
-            return ProfileDatabaseScope.enter(ProfileDatabaseScope.validProfile(profile) ? profile : "default");
+            if (!ProfileDatabaseScope.validProfile(profile)) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid profile name");
+            }
+            return ProfileDatabaseScope.enter(profile);
         }
 
         private ProfileDatabaseScope.Binding dashboardScope(String parameter) {
