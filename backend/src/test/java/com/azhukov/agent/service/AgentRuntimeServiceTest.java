@@ -150,6 +150,43 @@ class AgentRuntimeServiceTest {
             .getField(agentRuntimeService, "backgroundExecutor")).shutdownNow();
     }
 
+    @Test
+    void failedApprovalReturnsFalseThroughBothTransactionProxies() {
+        var repository = mock(com.azhukov.agent.core.ports.PendingMemoryStorePort.class);
+        var provider = mock(MemoryProvider.class);
+        var row = new com.azhukov.agent.persistence.entity.PendingMemoryEntity();
+        UUID id = UUID.randomUUID();
+        row.setId(id);
+        row.setUserId("owner");
+        row.setStatus("pending");
+        row.setAction("batch");
+        row.setTarget("memory");
+        row.setContent("[{\"action\":\"add\",\"content\":\"fact\"}]");
+        when(repository.findByIdAndUserId(id, "owner")).thenReturn(Optional.of(row));
+        var source = new org.springframework.jdbc.datasource.DriverManagerDataSource(
+            "jdbc:h2:mem:service-" + id + ";DB_CLOSE_DELAY=-1", "sa", "");
+        var jdbc = new org.springframework.jdbc.core.JdbcTemplate(source);
+        jdbc.execute("CREATE TABLE marker (id INTEGER)");
+        when(provider.applyBatch(eq("owner"), eq("memory"), org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.anyMap())).thenAnswer(invocation -> {
+                jdbc.update("INSERT INTO marker VALUES (1)");
+                return "rejected";
+            });
+        var gate = new WriteApprovalGate(repository, provider, new AgentProperties());
+        var manager = new org.springframework.jdbc.datasource.DataSourceTransactionManager(source);
+        var attributes = new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource();
+        var gateProxy = new org.springframework.aop.framework.ProxyFactory(gate);
+        gateProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, attributes));
+        org.springframework.test.util.ReflectionTestUtils.setField(agentRuntimeService, "writeApprovalGate", gateProxy.getProxy());
+        var serviceProxy = new org.springframework.aop.framework.ProxyFactory(agentRuntimeService);
+        serviceProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, attributes));
+        var proxied = (AgentRuntimeService) serviceProxy.getProxy();
+        assertThat(proxied.approvePendingMemory(new com.azhukov.agent.api.dto.ApproveMemoryRequest("owner", id))).isFalse();
+        assertThat(row.getStatus()).isEqualTo("pending");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM marker", Integer.class)).isZero();
+        verify(repository, never()).save(any());
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"personal", "gateway", "central"})
     void backgroundSubmissionPersistsOwnerAndCarriesOriginalAuthority(String mode) throws Exception {

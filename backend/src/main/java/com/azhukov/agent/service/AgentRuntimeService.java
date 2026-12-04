@@ -634,7 +634,6 @@ public class AgentRuntimeService {
             .toList();
     }
 
-    @Transactional
     public boolean approvePendingMemory(ApproveMemoryRequest request) {
         return writeApprovalGate.approve(request.userId(), request.id());
     }
