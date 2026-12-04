@@ -231,13 +231,25 @@ public class GlobalExceptionHandler {
         ));
     }
 
-    @ExceptionHandler(java.lang.SecurityException.class)
-    public ResponseEntity<Map<String, Object>> handleSecurity(java.lang.SecurityException ex) {
-        log.warn("Access denied: {}", ex.getMessage());
+    @ExceptionHandler({java.lang.SecurityException.class, org.springframework.security.access.AccessDeniedException.class})
+    public ResponseEntity<?> handleSecurity(RuntimeException ex, HttpServletRequest request) {
+        if (requestsSse(request)) {
+            return sseErrorEvent(HttpStatus.FORBIDDEN, "forbidden", securityMessage(ex));
+        }
+        return handleSecurity(ex);
+    }
+
+    public ResponseEntity<Map<String, Object>> handleSecurity(RuntimeException ex) {
+        String message = securityMessage(ex);
+        log.warn("Access denied: {}", message);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
             "type", "forbidden",
-            "error", ex.getMessage()
+            "error", message
         ));
+    }
+
+    private static String securityMessage(RuntimeException ex) {
+        return ex.getMessage() == null || ex.getMessage().isBlank() ? "Access denied" : ex.getMessage();
     }
 
     /**

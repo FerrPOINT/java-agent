@@ -102,6 +102,23 @@ class GlobalExceptionHandlerBindingTest {
     }
 
     @Test
+    void springAccessDenialReturnsForbidden() throws Exception {
+        mvc.perform(get("/access-denied"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.type").value("forbidden"))
+            .andExpect(jsonPath("$.error").value("Current application access required"));
+    }
+
+    @Test
+    void springAccessDenialUsesSseErrorFrame() throws Exception {
+        MvcResult result = mvc.perform(get("/access-denied").accept(MediaType.TEXT_EVENT_STREAM))
+            .andExpect(status().isForbidden()).andReturn();
+        assertThat(result.getResponse().getContentType()).startsWith(MediaType.TEXT_EVENT_STREAM_VALUE);
+        assertThat(result.getResponse().getContentAsString())
+            .contains("event:error", "forbidden", "Current application access required");
+    }
+
+    @Test
     void unexpectedExceptionDoesNotExposeDiagnostics() throws Exception {
         mvc.perform(get("/failure"))
             .andExpect(status().isInternalServerError())
@@ -194,6 +211,11 @@ class GlobalExceptionHandlerBindingTest {
         @GetMapping("/required")
         Map<String, Object> required(@RequestParam("limit") int limit) {
             return Map.of("limit", limit);
+        }
+
+        @GetMapping("/access-denied")
+        void accessDenied() {
+            throw new org.springframework.security.access.AccessDeniedException("Current application access required");
         }
 
         @GetMapping("/failure")

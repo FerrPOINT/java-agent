@@ -85,6 +85,20 @@ class MemoryDashboardControllerTest {
     }
 
     @Test
+    void expiredCentralAccessCannotReadOrResetMemory() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, java.time.Instant.now().plusSeconds(60), System.nanoTime() - 1));
+        memoryProvider.memory.add("default protected");
+        memoryProvider.memoryFor("human-fixture").add("own fact");
+        mockMvc.perform(get("/api/memory")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/memory/reset").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"target\":\"memory\"}"))
+            .andExpect(status().isForbidden());
+        assertThat(memoryProvider.memory).containsExactly("default protected");
+        assertThat(memoryProvider.memoryFor("human-fixture")).containsExactly("own fact");
+    }
+
+    @Test
     void nativeAdminUsesDefaultMemoryOwnerLikeSessionCreation() throws Exception {
         UserContext.set("native-admin", UserContext.ROLE_ADMIN);
         memoryProvider.memory.add("default fact");
