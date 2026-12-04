@@ -32,7 +32,7 @@ GitHub Actions workflows are not used in this fork. Run the existing Gradle
 gates locally; do not restore hosted workflows or Actions dependency updates.
 
 Local verification and Docker use Temurin **25.0.4.1+1-LTS**; all Docker stages pin image
-digests. Both committed wrappers use **9.9.1**: the repository root for bot/CLI and
+digests. Both committed wrappers use **9.9.2**: the repository root for bot/CLI and
 `backend/` for standalone backend gates. Both distributions are SHA-256 pinned.
 
 ```bash
@@ -120,7 +120,7 @@ SSE streaming для real-time token output. JLine autocomplete.
 |-----------|---------|
 | Java | Temurin 25.0.4.1+1 LTS |
 | Spring Boot | 4.1.0 |
-| Gradle | 9.9.1 (workspace и standalone backend, Groovy DSL) |
+| Gradle | 9.9.2 (workspace и standalone backend, Groovy DSL) |
 | Lombok | 1.18.38 |
 | MapStruct | 1.6.3 |
 | LangChain4j | 1.21.0 |
