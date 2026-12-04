@@ -119,6 +119,18 @@ class GlobalExceptionHandlerBindingTest {
     }
 
     @Test
+    void customHttpStatusIsPreservedForJsonAndSse() throws Exception {
+        mvc.perform(get("/custom-status"))
+            .andExpect(status().is(499))
+            .andExpect(jsonPath("$.error").value("Client closed request"));
+        MvcResult result = mvc.perform(get("/custom-status").accept(MediaType.TEXT_EVENT_STREAM))
+            .andExpect(status().is(499)).andReturn();
+        assertThat(result.getResponse().getContentType()).startsWith(MediaType.TEXT_EVENT_STREAM_VALUE);
+        assertThat(result.getResponse().getContentAsString())
+            .contains("event:error", "Client closed request");
+    }
+
+    @Test
     void unexpectedExceptionDoesNotExposeDiagnostics() throws Exception {
         mvc.perform(get("/failure"))
             .andExpect(status().isInternalServerError())
@@ -211,6 +223,12 @@ class GlobalExceptionHandlerBindingTest {
         @GetMapping("/required")
         Map<String, Object> required(@RequestParam("limit") int limit) {
             return Map.of("limit", limit);
+        }
+
+        @GetMapping("/custom-status")
+        void customStatus() {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatusCode.valueOf(499), "Client closed request");
         }
 
         @GetMapping("/access-denied")
