@@ -377,6 +377,7 @@ java-agent/
 - [docs/standards/documentation.md](docs/standards/documentation.md) — действующий стандарт документации и тестов (ratchet, baseline).
 - [docs/README.md](docs/README.md) — обзор документации.
 - [docs/01-scope.md](docs/01-scope.md), [docs/02-core-architecture.md](docs/02-core-architecture.md), [docs/03-dependency-map.md](docs/03-dependency-map.md) — scope и архитектура.
+- [C4 Context и Container](docs/architecture/c4-model.md) — границы Java Agent и связь с Fleet.
 - [docs/09-builtin-tools.md](docs/09-builtin-tools.md) — built-in tools.
 - [docs/10-production-readiness.md](docs/10-production-readiness.md), [backend/docs/13-production-hardening.md](backend/docs/13-production-hardening.md) — hardening notes.
 - [backend/docs/11-chromium.md](backend/docs/11-chromium.md), [backend/docs/12-streaming.md](backend/docs/12-streaming.md) — browser и streaming детали.

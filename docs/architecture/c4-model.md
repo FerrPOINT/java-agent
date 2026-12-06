@@ -3,6 +3,11 @@
 > Architecture described using the [C4 model](https://c4model.com/).
 > All diagrams are Mermaid — render inline in GitLab/GitHub.
 
+**Current verified** по исходникам Java Agent. Сервис отсутствует в проверенной
+production-установке PDLC на Firebat. При подключении Java Agent владеет
+сессиями и исполнением. Fleet владеет журналом запусков платформы и обращается
+к публичному API по [контракту адаптера Java Agent](https://github.com/FerrPOINT/fleet-control/blob/main/docs/contracts/JAVA_AGENT_ADAPTER_CONTRACT.md).
+
 ---
 
 ## Level 1 — System Context
@@ -14,6 +19,7 @@ external tools (filesystem, browser, terminal), and MCP servers.
 ```mermaid
 graph TB
     User([Human User])
+    Fleet[Fleet Control]
 
     subgraph "Java Agent System"
         JA[Java Agent]
@@ -27,6 +33,7 @@ graph TB
     FS[Local Filesystem]
 
     User -->|Chat / Commands| JA
+    Fleet -->|Submit and observe execution| JA
     JA -->|LLM calls| LLM
     JA -->|Bot polling / webhooks| TG
     TG -->|Updates / callbacks| JA
@@ -66,11 +73,13 @@ graph TB
     PG[(PostgreSQL 16<br/>Shared database)]
     LLM[LLM Provider]
     TG[Telegram Bot API]
+    Fleet[Fleet Control]
 
     User -->|REST / SSE| CLI
     User -->|Telegram| TG
     TG -->|Updates| BOT
     User -->|REST / SSE| BE
+    Fleet -->|HTTP API and stream| BE
 
     CLI -->|REST + SSE streaming| BE
     BOT -->|REST + SSE streaming| BE
