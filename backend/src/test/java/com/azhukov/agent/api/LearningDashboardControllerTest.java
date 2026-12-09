@@ -28,14 +28,21 @@ class LearningDashboardControllerTest {
 
     private InMemorySkillManager skillManager;
     private InMemoryMemoryProvider memoryProvider;
+    private com.azhukov.agent.service.ProfileSkills profileSkills;
+    private com.azhukov.agent.service.ProfileService profiles;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         skillManager = new InMemorySkillManager();
         memoryProvider = new InMemoryMemoryProvider();
+        profileSkills = org.mockito.Mockito.mock(com.azhukov.agent.service.ProfileSkills.class);
+        profiles = org.mockito.Mockito.mock(com.azhukov.agent.service.ProfileService.class);
+        org.mockito.Mockito.when(profiles.knownProfile(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        org.mockito.Mockito.when(profiles.isValidProfileName(org.mockito.ArgumentMatchers.anyString()))
+            .thenAnswer(invocation -> com.azhukov.agent.core.security.ProfileDatabaseScope.validProfile(invocation.getArgument(0)));
         mockMvc = MockMvcBuilders.standaloneSetup(
-            new LearningDashboardController(skillManager, memoryProvider))
+            new LearningDashboardController(skillManager, memoryProvider, profileSkills, profiles))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
     }
@@ -43,6 +50,73 @@ class LearningDashboardControllerTest {
     @AfterEach
     void clearUserContext() {
         UserContext.clear();
+    }
+
+    @Test
+    void expiredCentralAccessCannotReadLearningGraphOrNode() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, Instant.now().plusSeconds(60), System.nanoTime() - 1));
+        skillManager.saveSkill("debug-skill", "private content");
+        mockMvc.perform(get("/api/learning/graph")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/learning/node").param("id", "debug-skill"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void namedProfileEditMustNotMutateDefaultSkill() throws Exception {
+        UserContext.set("admin", UserContext.ROLE_ADMIN);
+        skillManager.saveSkill("default-only", "protected");
+        var profileView = org.mockito.Mockito.mock(com.azhukov.agent.service.ProfileSkills.View.class);
+        org.mockito.Mockito.when(profileSkills.forProfile("research")).thenReturn(profileView);
+        org.mockito.Mockito.when(profileView.getSkillInfoMultiStrategy("default-only"))
+            .thenReturn(new SkillManager.SkillLookupResult(null, List.of(), null));
+        mockMvc.perform(put("/api/learning/node")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"default-only\",\"content\":\"changed\",\"profile\":\"research\"}"))
+            .andExpect(status().is4xxClientError());
+        assertThat(skillManager.getSkill("default-only")).isEqualTo("protected");
+    }
+
+    @Test
+    void namedProfileGraphUsesItsOwnMemoryThroughInterceptor() throws Exception {
+        var profileView = org.mockito.Mockito.mock(com.azhukov.agent.service.ProfileSkills.View.class);
+        org.mockito.Mockito.when(profileSkills.forProfile("research")).thenReturn(profileView);
+        org.mockito.Mockito.when(profileView.listSkills()).thenReturn(List.of());
+        UserContext.set("user-a", UserContext.ROLE_USER);
+        memoryProvider.store("user-a", "user", "default-only");
+        memoryProvider.store("user-a::profile::research", "user", "research-only");
+        class Registry extends org.springframework.web.servlet.config.annotation.InterceptorRegistry {
+            List<Object> registered() { return getInterceptors(); }
+        }
+        var registry = new Registry();
+        new com.azhukov.agent.config.ProfileRequestScope(new com.azhukov.agent.config.AgentProperties())
+            .addInterceptors(registry);
+        var scopedMvc = MockMvcBuilders.standaloneSetup(
+                new LearningDashboardController(skillManager, memoryProvider, profileSkills, profiles))
+            .setControllerAdvice(new GlobalExceptionHandler())
+            .addInterceptors(registry.registered().stream()
+                .filter(org.springframework.web.servlet.HandlerInterceptor.class::isInstance)
+                .map(org.springframework.web.servlet.HandlerInterceptor.class::cast)
+                .toArray(org.springframework.web.servlet.HandlerInterceptor[]::new))
+            .build();
+        scopedMvc.perform(get("/api/learning/graph").param("profile", "research"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.memory[0].body").value("research-only"));
+        scopedMvc.perform(get("/api/learning/graph"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.memory[0].body").value("default-only"));
+        UserContext.set("admin", UserContext.ROLE_ADMIN);
+        memoryProvider.memory.add("default protected");
+        memoryProvider.store("user-1::profile::research", "user", "research original");
+        scopedMvc.perform(put("/api/learning/node").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"memory:memory:0\",\"profile\":\"research\",\"content\":\"research changed\"}"))
+            .andExpect(status().isOk());
+        assertThat(memoryProvider.memory).containsExactly("default protected");
+        assertThat(memoryProvider.getRawEntries("user-1::profile::research", "memory")).containsExactly("research changed");
+        scopedMvc.perform(delete("/api/learning/node").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"memory:memory:0\",\"profile\":\"research\"}"))
+            .andExpect(status().isOk());
+        assertThat(memoryProvider.memory).containsExactly("default protected");
+        assertThat(memoryProvider.getRawEntries("user-1::profile::research", "memory")).isEmpty();
+        assertThat(com.azhukov.agent.core.security.ProfileDatabaseScope.current()).isNull();
     }
 
     @Test
@@ -62,6 +136,18 @@ class LearningDashboardControllerTest {
 
         assertThat(skillManager.getSkill("debug-skill")).isEqualTo("body");
         assertThat(memoryProvider.memory).containsExactly("private memory");
+    }
+
+    @Test
+    void centralAdminLearningGraphUsesOwnMemory() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, Instant.now().plusSeconds(60),
+            System.nanoTime() + 60_000_000_000L));
+        memoryProvider.memory.add("default protected");
+        memoryProvider.store("human-fixture", "user", "own memory");
+        mockMvc.perform(get("/api/learning/graph"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.memory[0].body").value("own memory"));
     }
 
     @Test
