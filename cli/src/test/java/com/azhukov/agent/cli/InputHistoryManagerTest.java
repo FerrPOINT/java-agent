@@ -40,6 +40,7 @@ class InputHistoryManagerTest {
 
     @Test
     void loadHistoryEntries_filtersBlankLines() throws Exception {
+        InputHistoryManager.ensureHistoryFile();
         // Write some content to the existing history file
         Path historyFile = InputHistoryManager.getHistoryFile();
         Files.write(historyFile, java.util.Arrays.asList("test-cmd-1", "", "  ", "test-cmd-2"));

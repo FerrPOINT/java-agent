@@ -24,7 +24,7 @@
 
 ## Project Overview
 
-Java-агент: Spring Boot 4.1 + Java 25 + Telegram bot + MCP. Gradle multi-project: `backend` (REST API, LLM, tools) + `telegram-bot` (61 команда, streaming, polling) + `cli` (92+ slash commands, REPL). Production (dev): 0.1.239; main накопил WP-3…WP-12 + upstream sync — ждёт релиза 0.1.239.
+Java-агент: Spring Boot 4.2.0 + Java 25 + Telegram bot + MCP. Gradle multi-project: `backend` (REST API, LLM, tools) + `telegram-bot` (61 команда, streaming, polling) + `cli` (92+ slash commands, REPL). Production (dev): 0.1.239; main накопил WP-3…WP-12 + upstream sync — ждёт релиза 0.1.239.
 
 ## Build & Test
 
@@ -32,7 +32,7 @@ GitHub Actions workflows are not used in this fork. Run the existing Gradle
 gates locally; do not restore hosted workflows or Actions dependency updates.
 
 Local verification and Docker use Temurin **25.0.4.1+1-LTS**; all Docker stages pin image
-digests. Both committed wrappers use **9.9.1**: the repository root for bot/CLI and
+digests. Both committed wrappers use **9.9.2**: the repository root for bot/CLI and
 `backend/` for standalone backend gates. Both distributions are SHA-256 pinned.
 
 ```bash
@@ -120,7 +120,7 @@ SSE streaming для real-time token output. JLine autocomplete.
 |-----------|---------|
 | Java | Temurin 25.0.4.1+1 LTS |
 | Spring Boot | 4.1.0 |
-| Gradle | 9.9.1 (workspace и standalone backend, Groovy DSL) |
+| Gradle | 9.9.2 (workspace и standalone backend, Groovy DSL) |
 | Lombok | 1.18.38 |
 | MapStruct | 1.6.3 |
 | LangChain4j | 1.21.0 |
@@ -226,7 +226,7 @@ private final ScheduledExecutorService executor = Executors.newSingleThreadSched
 Только `db` — LLM/CDP сбои не блокируют readiness.
 
 **Graceful shutdown:**
-`server.shutdown: immediate` — workaround для Spring Boot 4.1.0 бага.
+`server.shutdown: immediate` сохраняет режим завершения, выбранный при работе со Spring Boot 4.1.0.
 
 ### 5. Testing
 

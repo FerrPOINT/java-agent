@@ -13,7 +13,7 @@
 
 Открытый архитектурный долг и порядок устранения: [аудит Base](https://github.com/FerrPOINT/services-base/blob/4ac9fcebcb215ce5c7073d197c752a60e66e8cda/docs/plans/single-current-model-audit-20261116.md).
 
-> Java Agent — Spring Boot 4.1 + Java 25 + LangChain4j + MCP + Telegram Bot
+> Java Agent — Spring Boot 4.2.0 + Java 25 + LangChain4j + MCP + Telegram Bot
 
 This directory contains the architecture documentation for the Java Agent project.
 All diagrams use **Mermaid** syntax (renders inline in GitLab/GitHub).
