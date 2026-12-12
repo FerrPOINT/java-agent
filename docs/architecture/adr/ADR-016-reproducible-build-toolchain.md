@@ -9,7 +9,7 @@
 CI и четыре Dockerfiles используют Temurin 25.0.4.1+1-LTS. Docker закрепляет
 manifest digest для JDK и JRE. Bot/CLI больше не выбирают JDK через плавающий
 Gradle image: Gradle загружается существующим committed wrapper.
-Оба committed wrapper используют Gradle 9.9.1 с проверкой SHA-256. Обновление
+На момент принятия решения оба committed wrapper использовали Gradle 9.9.1 с проверкой SHA-256. Обновление
 охватывает корневые bot/CLI entrypoints и standalone backend: прежние 9.6.1
 и 9.8.2 входят в затронутый диапазон
 [GHSA-3cfg-jpcr-gfp3](https://github.com/gradle/gradle/security/advisories/GHSA-3cfg-jpcr-gfp3).

@@ -1,7 +1,7 @@
 plugins {
     id 'java'
     id 'groovy'
-    id 'org.springframework.boot' version '4.1.2'
+    id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'jacoco'
 }
@@ -19,6 +19,8 @@ repositories {
     maven { url = 'https://repo.spring.io/milestone' }
 }
 
+ext['groovy.version'] = '6.0.1'
+
 dependencies {
     // Spring Boot
     implementation 'org.springframework.boot:spring-boot-starter-web'
@@ -29,8 +31,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
 
     // Groovy
-    implementation 'org.apache.groovy:groovy:6.0.0'
-    implementation 'org.apache.groovy:groovy-json:6.0.0'
+    implementation 'org.apache.groovy:groovy'
+    implementation 'org.apache.groovy:groovy-json'
 
     // DB / migrations
     implementation 'org.flywaydb:flyway-core'
@@ -47,7 +49,6 @@ dependencies {
     implementation 'com.vladsch.flexmark:flexmark:0.64.8'
 
     // Commons
-    implementation 'org.apache.commons:commons-lang3:3.21.0'
     implementation 'commons-io:commons-io:2.18.0'
 
     // Logging
@@ -79,7 +80,6 @@ dependencies {
     // and backend Flyway resources, without a production backend dependency.
     testImplementation project(path: ':backend', configuration: 'identityOwnerTestElements')
     testImplementation 'org.springframework.boot:spring-boot-webmvc-test'
-    testImplementation 'org.apache.groovy:groovy-test:6.0.0'
     runtimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
