@@ -19,6 +19,7 @@ import com.azhukov.agent.core.model.TurnResult;
 import com.azhukov.agent.core.prompt.PromptBuilder;
 import com.azhukov.agent.core.security.MessageSanitizer;
 import com.azhukov.agent.core.security.ToolCallGuardrail;
+import com.azhukov.agent.core.security.ToolApprovalPolicy;
 import com.azhukov.agent.core.security.UserInputSanitizer;
 import com.azhukov.agent.core.skill.SkillManager;
 import com.azhukov.agent.core.state.TurnStateManager;
@@ -77,6 +78,8 @@ class AgentRuntimeFullScenariosTest {
     private UserInputSanitizer inputSanitizer;
     @Mock
     private ToolCallGuardrail guardrail;
+    @Mock
+    private ToolApprovalPolicy approvalPolicy;
 
     private AgentProperties properties;
     private Session session;
@@ -122,7 +125,7 @@ class AgentRuntimeFullScenariosTest {
             new ErrorClassifier(),
             null,
             new com.azhukov.agent.core.security.ApprovalQueue(),
-            null,
+            approvalPolicy,
             null,
             new TokenEstimator(),
             new ToolResultFormatter(), null, null
@@ -152,7 +155,7 @@ class AgentRuntimeFullScenariosTest {
             new ErrorClassifier(),
             null,
             new com.azhukov.agent.core.security.ApprovalQueue(),
-            null,
+            approvalPolicy,
             null,
             new TokenEstimator(),
             new ToolResultFormatter(), null, null

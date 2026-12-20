@@ -14,7 +14,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Java-25-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 25" />
-  <img src="https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
+  <img src="https://img.shields.io/badge/Spring_Boot-4.2.0-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.2.0" />
   <img src="https://img.shields.io/badge/Gradle-9.6.1-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle 9.6.1" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
   <img src="https://img.shields.io/badge/Flyway-12.4-CB0200?style=flat-square" alt="Flyway 12.4" />
@@ -58,7 +58,7 @@
 | Поле | Значение |
 |---|---|
 | Модули | `backend`, `telegram-bot`, `cli` (+ `shared` DTO) |
-| Runtime | Temurin 25.0.4.1+1 LTS, Spring Boot 4.1; Gradle 9.9.1 (workspace и standalone backend) |
+| Runtime | Temurin 25.0.4.1+1 LTS, Spring Boot 4.2.0; Gradle 9.9.2 (workspace и standalone backend) |
 | Data | PostgreSQL 16, JPA/Hibernate, Flyway |
 | AI/tooling | LangChain4j 1.18, MCP Java SDK 2.0, Repomix MCP, built-in tool registry |
 | Interfaces | REST/SSE, OpenAI-compatible `/v1/*`, Telegram bot, CLI REPL |
@@ -98,10 +98,10 @@
 
 | Layer | Stack |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1, Spring Framework 7, Spring Security, WebSocket, Actuator |
+| Backend | Java 25, Spring Boot 4.2.0, Spring Framework 7, Spring Security, WebSocket, Actuator |
 | Persistence | PostgreSQL 16, JPA/Hibernate, Flyway 12, Testcontainers |
-| LLM/MCP | LangChain4j 1.21.0, OpenAI-compatible clients, MCP Java SDK 2.0, Repomix |
-| CLI | Spring Boot, Picocli, JLine, ANSI Markdown renderer |
+| LLM/MCP | LangChain4j 1.24.0, OpenAI-compatible clients, MCP Java SDK 2.2.0, Repomix |
+| CLI | Spring Boot, Picocli, JLine 4.7.1, ANSI Markdown renderer |
 | Bot | Telegram Bot API client, polling/webhook, streaming/edit-message delivery |
 | Codegen/helpers | Lombok, MapStruct, Jackson 3, Pebble templates, Resilience4j |
 
@@ -440,7 +440,7 @@ Docker images используют `eclipse-temurin:25-jre-noble`; slim-обра
 
 - Production deployment обязан предоставить реальные model credentials, DB credentials, API keys и настройки secret redaction.
 - Browser, file, terminal и network tools требуют явной operational policy до exposures за пределами trusted environments.
-- `server.shutdown: immediate` сохраняется как workaround Spring Boot 4.1.
+- `server.shutdown: immediate` сохраняет режим завершения, выбранный при работе со Spring Boot 4.1.
 - Actuator readiness проверяет БД; LLM, browser и MCP availability — отдельные operational concerns и readiness не блокируют.
 - Java/Gradle артефакты упаковываются с proprietary license metadata; сторонние зависимости остаются под своими лицензиями.
 
@@ -521,6 +521,7 @@ java-agent/
 - [docs/standards/documentation.md](docs/standards/documentation.md) — действующий стандарт документации и тестов (ratchet, baseline).
 - [docs/README.md](docs/README.md) — обзор документации.
 - [docs/01-scope.md](docs/01-scope.md), [docs/02-core-architecture.md](docs/02-core-architecture.md), [docs/03-dependency-map.md](docs/03-dependency-map.md) — scope и архитектура.
+- [C4 Context и Container](docs/architecture/c4-model.md) — границы Java Agent и связь с Fleet.
 - [docs/09-builtin-tools.md](docs/09-builtin-tools.md) — built-in tools.
 - [docs/10-production-readiness.md](docs/10-production-readiness.md), [backend/docs/13-production-hardening.md](backend/docs/13-production-hardening.md) — hardening notes.
 - [backend/docs/11-chromium.md](backend/docs/11-chromium.md), [backend/docs/12-streaming.md](backend/docs/12-streaming.md) — browser и streaming детали.

@@ -3,6 +3,11 @@
 > Architecture described using the [C4 model](https://c4model.com/).
 > All diagrams are Mermaid — render inline in GitLab/GitHub.
 
+**Current verified** по исходникам Java Agent. Сервис отсутствует в проверенной
+production-установке PDLC на Firebat. При подключении Java Agent владеет
+сессиями и исполнением. Fleet владеет журналом запусков платформы и обращается
+к публичному API по [контракту адаптера Java Agent](https://github.com/FerrPOINT/fleet-control/blob/main/docs/contracts/JAVA_AGENT_ADAPTER_CONTRACT.md).
+
 ---
 
 ## Level 1 — System Context
@@ -14,6 +19,7 @@ external tools (filesystem, browser, terminal), and MCP servers.
 ```mermaid
 graph TB
     User([Human User])
+    Fleet[Fleet Control]
 
     subgraph "Java Agent System"
         JA[Java Agent]
@@ -27,6 +33,7 @@ graph TB
     FS[Local Filesystem]
 
     User -->|Chat / Commands| JA
+    Fleet -->|Submit and observe execution| JA
     JA -->|LLM calls| LLM
     JA -->|Bot polling / webhooks| TG
     TG -->|Updates / callbacks| JA
@@ -58,7 +65,7 @@ Three independently deployable Gradle modules sharing a PostgreSQL database.
 ```mermaid
 graph TB
     subgraph "Java Agent System"
-        BE[Backend<br/>Spring Boot 4.1<br/>REST API + Agent Runtime<br/>Port 8090]
+        BE[Backend<br/>Spring Boot 4.2.0<br/>REST API + Agent Runtime<br/>Port 8090]
         BOT[Telegram Bot<br/>Spring Boot app<br/>56 commands + streaming<br/>Shared PostgreSQL]
         CLI[CLI<br/>Spring Boot non-web<br/>JLine REPL<br/>92 slash commands]
     end
@@ -66,11 +73,13 @@ graph TB
     PG[(PostgreSQL 16<br/>Shared database)]
     LLM[LLM Provider]
     TG[Telegram Bot API]
+    Fleet[Fleet Control]
 
     User -->|REST / SSE| CLI
     User -->|Telegram| TG
     TG -->|Updates| BOT
     User -->|REST / SSE| BE
+    Fleet -->|HTTP API and stream| BE
 
     CLI -->|REST + SSE streaming| BE
     BOT -->|REST + SSE streaming| BE
@@ -88,9 +97,9 @@ graph TB
 
 | Container | Type | Tech | Description |
 |-----------|------|------|-------------|
-| **Backend** | Spring Boot web app | Java 25, Spring Boot 4.1, LangChain4j 1.18, MCP SDK 2.0 | Core agent runtime: LLM orchestration, tool execution, context management, memory, skills, compression, streaming, 132 REST endpoints |
-| **Telegram Bot** | Spring Boot app | Java 25, Spring Boot 4.1, Telegram API | 56 commands, long-polling + webhook, SSE streaming from backend, media handling, session management, shared PostgreSQL |
-| **CLI** | Spring Boot (non-web) | Java 25, Spring Boot 4.1, JLine 3 | Interactive REPL with 92 slash commands, SSE streaming from backend, JLine autocomplete, ANSI markdown rendering |
+| **Backend** | Spring Boot web app | Java 25, Spring Boot 4.2.0, LangChain4j 1.24.0, MCP SDK 2.2.0 | Core agent runtime: LLM orchestration, tool execution, context management, memory, skills, compression, streaming, 132 REST endpoints |
+| **Telegram Bot** | Spring Boot app | Java 25, Spring Boot 4.2.0, Telegram API | 56 commands, long-polling + webhook, SSE streaming from backend, media handling, session management, shared PostgreSQL |
+| **CLI** | Spring Boot (non-web) | Java 25, Spring Boot 4.2.0, JLine 4.7.1 | Interactive REPL with 92 slash commands, SSE streaming from backend, JLine autocomplete, ANSI markdown rendering |
 
 ---
 

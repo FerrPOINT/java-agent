@@ -1,5 +1,8 @@
 # 02 — Core Architecture for Java Port
 
+[Контекст и контейнеры Java Agent](architecture/c4-model.md)
+
+
 This document describes the essential data flow and module responsibilities for a Java reimplementation of agent. It mirrors the Python design but replaces Python-specific patterns with JVM idioms.
 
 ## 1. Runtime Data Flow (One Turn)
