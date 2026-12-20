@@ -100,24 +100,25 @@ public class WriteApprovalGate {
 
         String action = e.getAction();
         String target = e.getTarget();
+        Map<String, String> provenance = approvalProvenance(e, id);
         try {
             switch (action) {
-                case "add" -> memoryProvider.store(userId, target, "auto", e.getContent());
+                case "add" -> memoryProvider.store(userId, target, "auto", e.getContent(), provenance);
                 case "replace" -> {
-                    String error = memoryProvider.replace(userId, target, e.getOldText(), e.getContent());
+                    String error = memoryProvider.replace(userId, target, e.getOldText(), e.getContent(), provenance);
                     if (error != null) {
                         throw new IllegalStateException(error);
                     }
                 }
                 case "remove" -> {
-                    String error = memoryProvider.remove(userId, target, e.getOldText());
+                    String error = memoryProvider.remove(userId, target, e.getOldText(), provenance);
                     if (error != null) {
                         throw new IllegalStateException(error);
                     }
                 }
                 case "batch" -> {
                     String error = memoryProvider.applyBatch(
-                        userId, target, parseBatchOperations(e.getContent()), approvalProvenance(e, id));
+                        userId, target, parseBatchOperations(e.getContent()), provenance);
                     if (error != null) {
                         throw new IllegalStateException(error);
                     }
@@ -184,6 +185,7 @@ public class WriteApprovalGate {
         provenance.put("approved_pending_id", id.toString());
         if (entity.getOrigin() != null && !entity.getOrigin().isBlank()) {
             provenance.put("origin", entity.getOrigin());
+            provenance.put("execution_context", entity.getOrigin());
         }
         return Map.copyOf(provenance);
     }

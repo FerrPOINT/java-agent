@@ -150,6 +150,47 @@ class AgentRuntimeServiceTest {
             .getField(agentRuntimeService, "backgroundExecutor")).shutdownNow();
     }
 
+    @Test
+    void failedApprovalReturnsFalseThroughBothTransactionProxies() {
+        var repository = mock(com.azhukov.agent.core.ports.PendingMemoryStorePort.class);
+        var provider = mock(MemoryProvider.class);
+        var row = new com.azhukov.agent.persistence.entity.PendingMemoryEntity();
+        UUID id = UUID.randomUUID();
+        row.setId(id);
+        row.setUserId("owner");
+        row.setStatus("pending");
+        row.setAction("batch");
+        row.setTarget("memory");
+        row.setContent("[{\"action\":\"add\",\"content\":\"fact\"}]");
+        when(repository.findByIdAndUserId(id, "owner")).thenReturn(Optional.of(row));
+        var source = new org.springframework.jdbc.datasource.DriverManagerDataSource(
+            "jdbc:h2:mem:service-" + id + ";DB_CLOSE_DELAY=-1", "sa", "");
+        var jdbc = new org.springframework.jdbc.core.JdbcTemplate(source);
+        jdbc.execute("CREATE TABLE marker (id INTEGER)");
+        when(provider.applyBatch(eq("owner"), eq("memory"), org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.anyMap())).thenAnswer(invocation -> {
+                jdbc.update("INSERT INTO marker VALUES (1)");
+                throw new IllegalStateException("rejected");
+            });
+        var manager = new org.springframework.jdbc.datasource.DataSourceTransactionManager(source);
+        var attributes = new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource();
+        var providerProxy = new org.springframework.aop.framework.ProxyFactory(provider);
+        var required = new org.springframework.transaction.interceptor.MatchAlwaysTransactionAttributeSource();
+        required.setTransactionAttribute(new org.springframework.transaction.interceptor.DefaultTransactionAttribute());
+        providerProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, required));
+        var gate = new WriteApprovalGate(repository, (MemoryProvider) providerProxy.getProxy(), new AgentProperties());
+        var gateProxy = new org.springframework.aop.framework.ProxyFactory(gate);
+        gateProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, attributes));
+        org.springframework.test.util.ReflectionTestUtils.setField(agentRuntimeService, "writeApprovalGate", gateProxy.getProxy());
+        var serviceProxy = new org.springframework.aop.framework.ProxyFactory(agentRuntimeService);
+        serviceProxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(manager, attributes));
+        var proxied = (AgentRuntimeService) serviceProxy.getProxy();
+        assertThat(proxied.approvePendingMemory(new com.azhukov.agent.api.dto.ApproveMemoryRequest("owner", id))).isFalse();
+        assertThat(row.getStatus()).isEqualTo("pending");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM marker", Integer.class)).isZero();
+        verify(repository, never()).save(any());
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"personal", "gateway", "central"})
     void backgroundSubmissionPersistsOwnerAndCarriesOriginalAuthority(String mode) throws Exception {
@@ -665,7 +706,7 @@ class AgentRuntimeServiceTest {
         SessionEntity ownSession = newSessionEntity(EXISTING_SESSION_ID, "user-1", "Mine");
         org.springframework.data.domain.Page<SessionEntity> page =
             new org.springframework.data.domain.PageImpl<>(List.of(ownSession));
-        when(sessionRepository.findAllByUserId(eq("user-1"), any()))
+        when(sessionRepository.findAllByUserIdAndProfile(eq("user-1"), eq("default"), any()))
             .thenReturn(page);
         UserContext.set("user-1", UserContext.ROLE_USER);
         try {
@@ -683,7 +724,7 @@ class AgentRuntimeServiceTest {
         when(sessionRepository.findById(EXISTING_SESSION_ID)).thenReturn(Optional.of(otherUserSession));
         UserContext.set(USER_ID, UserContext.ROLE_USER);
         try {
-            assertThatThrownBy(() -> agentRuntimeService.runHeartbeatTurn(EXISTING_SESSION_ID, "heartbeat"))
+            assertThatThrownBy(() -> agentRuntimeService.runHeartbeatTurn(EXISTING_SESSION_ID, "heartbeat", "default"))
                 .isInstanceOf(SecurityException.class);
             verify(agentRuntime, never()).runTurn(any(Session.class), eq("heartbeat"));
         } finally {
@@ -696,14 +737,14 @@ class AgentRuntimeServiceTest {
         SessionEntity ownSession = newSessionEntity(EXISTING_SESSION_ID, USER_ID, "Mine");
         org.springframework.data.domain.Page<SessionEntity> page =
             new org.springframework.data.domain.PageImpl<>(List.of(ownSession));
-        when(sessionRepository.findAllByUserId(eq(USER_ID), any())).thenReturn(page);
+        when(sessionRepository.findAllByUserIdAndProfile(eq(USER_ID), eq("default"), any())).thenReturn(page);
         UserContext.set(USER_ID, UserContext.ROLE_USER);
         try {
             List<com.azhukov.agent.api.dto.ActiveAgentDto> agents = agentRuntimeService.listActiveAgents();
 
             assertThat(agents).hasSize(1);
             assertThat(agents.get(0).sessionId()).isEqualTo(EXISTING_SESSION_ID.toString());
-            verify(sessionRepository).findAllByUserId(eq(USER_ID), any());
+            verify(sessionRepository).findAllByUserIdAndProfile(eq(USER_ID), eq("default"), any());
         } finally {
             UserContext.clear();
         }

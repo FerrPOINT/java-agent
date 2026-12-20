@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,7 +60,8 @@ class WriteApprovalGateTransactionalTest {
 
         boolean result = gate.approve("user1", id);
         assertThat(result).isTrue();
-        verify(memoryProvider).store("user1", "memory", "auto", "Test fact");
+        verify(memoryProvider).store("user1", "memory", "auto", "Test fact",
+            Map.of("approved_pending_id", id.toString()));
         assertThat(e.getStatus()).isEqualTo("approved");
     }
 }

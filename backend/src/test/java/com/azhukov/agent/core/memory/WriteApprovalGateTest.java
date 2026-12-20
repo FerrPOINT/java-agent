@@ -86,8 +86,69 @@ class WriteApprovalGateTest {
 
         boolean result = gate.approve("user1", id);
         assertThat(result).isTrue();
-        verify(memoryProvider).store("user1", "memory", "auto", "Test fact");
+        verify(memoryProvider).store(eq("user1"), eq("memory"), eq("auto"), eq("Test fact"), anyMap());
         assertThat(e.getStatus()).isEqualTo("approved");
+    }
+
+    @Test
+    void approvedWriteCarriesStoredExecutionContextToAudit() {
+        UUID id = UUID.randomUUID();
+        PendingMemoryEntity entry = new PendingMemoryEntity();
+        entry.setId(id);
+        entry.setUserId("user1");
+        entry.setStatus("pending");
+        entry.setAction("add");
+        entry.setTarget("memory");
+        entry.setContent("fact");
+        entry.setOrigin("background_review");
+        when(pendingRepo.findByIdAndUserId(id, "user1")).thenReturn(Optional.of(entry));
+        assertThat(gate.approve("user1", id)).isTrue();
+        verify(memoryProvider).store(eq("user1"), eq("memory"), eq("auto"), eq("fact"), argThat(metadata ->
+            "background_review".equals(metadata.get("execution_context"))));
+    }
+
+    @Test
+    void approvedContextReachesDatabaseAuditAdapter() {
+        UUID id = UUID.randomUUID();
+        PendingMemoryEntity entry = new PendingMemoryEntity();
+        entry.setId(id);
+        entry.setUserId("user1");
+        entry.setStatus("pending");
+        entry.setAction("add");
+        entry.setTarget("memory");
+        entry.setContent("fact");
+        entry.setOrigin("background_review");
+        when(pendingRepo.findByIdAndUserId(id, "user1")).thenReturn(Optional.of(entry));
+        var store = mock(com.azhukov.agent.core.ports.MemoryStorePort.class);
+        var audit = mock(com.azhukov.agent.persistence.repository.MemoryWriteAuditRepository.class);
+        var realProvider = new DatabaseMemoryProvider(store, audit, new AgentProperties(), null);
+        var realGate = new WriteApprovalGate(pendingRepo, realProvider, properties);
+        assertThat(realGate.approve("user1", id)).isTrue();
+        var captor = org.mockito.ArgumentCaptor.forClass(com.azhukov.agent.persistence.entity.MemoryWriteAuditEntity.class);
+        verify(audit).save(captor.capture());
+        assertThat(captor.getValue().getExecutionContext()).isEqualTo("background_review");
+    }
+
+    @Test
+    void approvedReplaceAndRemoveCarryStoredExecutionContext() {
+        for (String action : List.of("replace", "remove")) {
+            UUID id = UUID.randomUUID();
+            PendingMemoryEntity entry = new PendingMemoryEntity();
+            entry.setId(id);
+            entry.setUserId("user1");
+            entry.setStatus("pending");
+            entry.setAction(action);
+            entry.setTarget("memory");
+            entry.setContent("new fact");
+            entry.setOldText("old fact");
+            entry.setOrigin("background_review");
+            when(pendingRepo.findByIdAndUserId(id, "user1")).thenReturn(Optional.of(entry));
+            assertThat(gate.approve("user1", id)).isTrue();
+        }
+        verify(memoryProvider).replace(eq("user1"), eq("memory"), eq("old fact"), eq("new fact"),
+            argThat(metadata -> "background_review".equals(metadata.get("execution_context"))));
+        verify(memoryProvider).remove(eq("user1"), eq("memory"), eq("old fact"),
+            argThat(metadata -> "background_review".equals(metadata.get("execution_context"))));
     }
 
     @Test
@@ -105,7 +166,7 @@ class WriteApprovalGateTest {
 
         boolean result = gate.approve("user1", id);
         assertThat(result).isTrue();
-        verify(memoryProvider).remove("user1", "memory", "old fact");
+        verify(memoryProvider).remove(eq("user1"), eq("memory"), eq("old fact"), anyMap());
     }
 
     @Test
@@ -120,7 +181,7 @@ class WriteApprovalGateTest {
         e.setOldText("old fact");
         e.setContent("new fact");
         when(pendingRepo.findByIdAndUserId(id, "user1")).thenReturn(Optional.of(e));
-        when(memoryProvider.replace("user1", "memory", "old fact", "new fact")).thenReturn("No unique match");
+        when(memoryProvider.replace(eq("user1"), eq("memory"), eq("old fact"), eq("new fact"), anyMap())).thenReturn("No unique match");
 
         boolean result = gate.approve("user1", id);
 
@@ -141,7 +202,7 @@ class WriteApprovalGateTest {
         e.setTarget("memory");
         e.setOldText("old fact");
         when(pendingRepo.findByIdAndUserId(id, "user1")).thenReturn(Optional.of(e));
-        when(memoryProvider.remove("user1", "memory", "old fact")).thenReturn("No unique match");
+        when(memoryProvider.remove(eq("user1"), eq("memory"), eq("old fact"), anyMap())).thenReturn("No unique match");
 
         boolean result = gate.approve("user1", id);
 
@@ -160,7 +221,7 @@ class WriteApprovalGateTest {
         e.setStatus("pending");
         e.setAction("batch");
         e.setTarget("memory");
-        e.setOrigin("foreground");
+        e.setOrigin("background_review");
         e.setContent("""
             [
               {"action":"replace","old_text":"old fact","new_text":"new fact"},
@@ -183,7 +244,8 @@ class WriteApprovalGateTest {
                 && operations.get(1).oldText() == null
         ), argThat(provenance ->
             id.toString().equals(provenance.get("approved_pending_id"))
-                && "foreground".equals(provenance.get("origin"))
+                && "background_review".equals(provenance.get("origin"))
+                && "background_review".equals(provenance.get("execution_context"))
         ));
         assertThat(e.getStatus()).isEqualTo("approved");
     }

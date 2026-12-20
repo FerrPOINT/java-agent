@@ -57,6 +57,16 @@ class SlashCommandRegistryTest {
     }
 
     @Test
+    void namedProfileDoesNotExposeDefaultMemoryApprovalCommands() {
+        var settings = new CliProperties();
+        settings.setProfile("research");
+        registry.selectProfile(mock(ProfileCliClient.class), settings);
+        assertThat(registry.getCommandNames())
+            .doesNotContain("memory-pending", "memory-approve", "memory-reject")
+            .contains("profile", "skills", "approvals");
+    }
+
+    @Test
     void helpListsAllCommands() {
         String result = registry.execute("/help all", client, "session-1");
         assertThat(result).isNotNull();
