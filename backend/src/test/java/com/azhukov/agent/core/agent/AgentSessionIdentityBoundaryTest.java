@@ -145,12 +145,11 @@ class AgentSessionIdentityBoundaryTest {
 
     @Test
     void resumeDoesNotTurnAnOwnershipFailureIntoTheMissingSessionFallback() {
-        when(messages.countBySessionIdAndActiveTrue(SESSION)).thenReturn(1L);
         when(sessions.findById(SESSION)).thenReturn(Optional.of(owned("foreign-owner")));
 
         assertThatThrownBy(() -> resolver.resolveOrCreate(SESSION, OWNER, "model"))
                 .isInstanceOf(SecurityException.class);
-        verifyNoInteractions(references);
+        verifyNoInteractions(references, messages);
         verify(sessions, never()).save(any());
     }
 
