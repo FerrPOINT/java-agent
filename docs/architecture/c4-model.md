@@ -97,7 +97,7 @@ graph TB
 
 | Container | Type | Tech | Description |
 |-----------|------|------|-------------|
-| **Backend** | Spring Boot web app | Java 25, Spring Boot 4.2.0, LangChain4j 1.24.0, MCP SDK 2.2.0 | Core agent runtime: LLM orchestration, tool execution, context management, memory, skills, compression, streaming, 132 REST endpoints |
+| **Backend** | Spring Boot web app | Java 25, Spring Boot 4.2.0, LangChain4j 1.25.0, MCP SDK 2.2.1 | Core agent runtime: LLM orchestration, tool execution, context management, memory, skills, compression, streaming, 132 REST endpoints |
 | **Telegram Bot** | Spring Boot app | Java 25, Spring Boot 4.2.0, Telegram API | 56 commands, long-polling + webhook, SSE streaming from backend, media handling, session management, shared PostgreSQL |
 | **CLI** | Spring Boot (non-web) | Java 25, Spring Boot 4.2.0, JLine 4.7.1 | Interactive REPL with 92 slash commands, SSE streaming from backend, JLine autocomplete, ANSI markdown rendering |
 
