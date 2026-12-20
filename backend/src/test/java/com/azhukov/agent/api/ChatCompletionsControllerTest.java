@@ -202,12 +202,13 @@ class ChatCompletionsControllerTest {
         assertThat(response).doesNotContain("event:message");
 
         List<String> dataLines = response.lines()
-            .filter(line -> line.startsWith("data:") && !"data:[DONE]".equals(line))
+            .filter(line -> line.startsWith("data:"))
+            .map(line -> line.substring(5).stripLeading())
             .toList();
-        assertThat(dataLines).hasSizeGreaterThanOrEqualTo(4);
+        assertThat(dataLines).hasSizeGreaterThanOrEqualTo(5).endsWith("[DONE]");
 
-        List<JsonNode> chunks = dataLines.stream()
-            .map(line -> parseJson(line.substring(5).trim()))
+        List<JsonNode> chunks = dataLines.subList(0, dataLines.size() - 1).stream()
+            .map(this::parseJson)
             .toList();
 
         List<String> tokens = chunks.stream()
