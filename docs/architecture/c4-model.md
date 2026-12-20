@@ -65,7 +65,7 @@ Three independently deployable Gradle modules sharing a PostgreSQL database.
 ```mermaid
 graph TB
     subgraph "Java Agent System"
-        BE[Backend<br/>Spring Boot 4.1<br/>REST API + Agent Runtime<br/>Port 8090]
+        BE[Backend<br/>Spring Boot 4.2.0<br/>REST API + Agent Runtime<br/>Port 8090]
         BOT[Telegram Bot<br/>Spring Boot app<br/>56 commands + streaming<br/>Shared PostgreSQL]
         CLI[CLI<br/>Spring Boot non-web<br/>JLine REPL<br/>92 slash commands]
     end
@@ -97,9 +97,9 @@ graph TB
 
 | Container | Type | Tech | Description |
 |-----------|------|------|-------------|
-| **Backend** | Spring Boot web app | Java 25, Spring Boot 4.1, LangChain4j 1.18, MCP SDK 2.0 | Core agent runtime: LLM orchestration, tool execution, context management, memory, skills, compression, streaming, 132 REST endpoints |
-| **Telegram Bot** | Spring Boot app | Java 25, Spring Boot 4.1, Telegram API | 56 commands, long-polling + webhook, SSE streaming from backend, media handling, session management, shared PostgreSQL |
-| **CLI** | Spring Boot (non-web) | Java 25, Spring Boot 4.1, JLine 3 | Interactive REPL with 92 slash commands, SSE streaming from backend, JLine autocomplete, ANSI markdown rendering |
+| **Backend** | Spring Boot web app | Java 25, Spring Boot 4.2.0, LangChain4j 1.24.0, MCP SDK 2.2.0 | Core agent runtime: LLM orchestration, tool execution, context management, memory, skills, compression, streaming, 132 REST endpoints |
+| **Telegram Bot** | Spring Boot app | Java 25, Spring Boot 4.2.0, Telegram API | 56 commands, long-polling + webhook, SSE streaming from backend, media handling, session management, shared PostgreSQL |
+| **CLI** | Spring Boot (non-web) | Java 25, Spring Boot 4.2.0, JLine 4.7.1 | Interactive REPL with 92 slash commands, SSE streaming from backend, JLine autocomplete, ANSI markdown rendering |
 
 ---
 
