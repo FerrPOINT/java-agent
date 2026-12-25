@@ -93,7 +93,7 @@ dependencies {
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0'
 
     // WebSocket client for CDP
-    implementation 'org.java-websocket:Java-WebSocket:1.6.0'
+    implementation 'org.java-websocket:Java-WebSocket:1.6.1'
     // PR #3 parity deps: websocket event bus + profile tar.gz import/export
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     implementation 'org.apache.commons:commons-compress:1.28.0'
