@@ -5,6 +5,7 @@ import com.azhukov.agent.core.model.Message;
 import com.azhukov.agent.core.model.Session;
 import com.azhukov.agent.core.model.ToolDefinition;
 import com.azhukov.agent.core.model.ToolResult;
+import com.azhukov.agent.service.ProfileService;
 import com.azhukov.agent.tools.AgentTool;
 import com.azhukov.agent.tools.ToolHandler;
 import com.azhukov.agent.tools.ToolParam;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 @SpringJUnitConfig
 class SpringToolRegistryFullTest {
@@ -32,6 +34,11 @@ class SpringToolRegistryFullTest {
         @Bean
         AgentProperties agentProperties() {
             return new AgentProperties();
+        }
+
+        @Bean
+        ProfileService profileService() {
+            return mock(ProfileService.class);
         }
 
         @Bean

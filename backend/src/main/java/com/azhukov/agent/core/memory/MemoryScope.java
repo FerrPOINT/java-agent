@@ -2,6 +2,7 @@ package com.azhukov.agent.core.memory;
 
 import com.azhukov.agent.config.AgentProperties;
 import com.azhukov.agent.core.model.Session;
+import com.azhukov.agent.core.security.UserContext;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -31,6 +32,11 @@ public final class MemoryScope {
             ? AgentProperties.DEFAULT_USER_ID
             : session.userId();
         return userId(baseUserId, profile);
+    }
+
+    /** Use the same default owner resolution as session creation. */
+    public static String currentUserId(String profile) {
+        return userId(UserContext.effectiveUserId(AgentProperties.DEFAULT_USER_ID), profile);
     }
 
     public static String userId(String userId, String profile) {

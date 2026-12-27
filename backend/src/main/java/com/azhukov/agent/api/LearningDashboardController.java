@@ -1,8 +1,11 @@
 package com.azhukov.agent.api;
 
-import com.azhukov.agent.config.AgentProperties;
 import com.azhukov.agent.core.memory.MemoryProvider;
+import com.azhukov.agent.core.memory.MemoryScope;
+import com.azhukov.agent.core.security.ProfileDatabaseScope;
 import com.azhukov.agent.core.security.UserContext;
+import com.azhukov.agent.service.ProfileService;
+import com.azhukov.agent.service.ProfileSkills;
 import com.azhukov.agent.core.skill.SkillManager;
 import com.azhukov.agent.core.skill.WriteOrigin;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,10 +40,32 @@ public class LearningDashboardController {
 
     private final SkillManager skillManager;
     private final MemoryProvider memoryProvider;
+    private final ProfileSkills profileSkills;
+    private final ProfileService profiles;
 
     private String memoryUserId() {
-        String userId = UserContext.scopeUserId();
-        return userId != null ? userId : AgentProperties.DEFAULT_USER_ID;
+        return MemoryScope.currentUserId(ProfileDatabaseScope.current());
+    }
+
+    private String selectedProfile(String query, String body) {
+        if (query != null && !query.isBlank() && body != null && !body.isBlank()
+            && !query.trim().equalsIgnoreCase(body.trim())) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Profile query does not match body");
+        }
+        String value = body == null || body.isBlank() ? query : body;
+        String profile = value == null || value.isBlank() ? "default" : value.trim().toLowerCase(Locale.ROOT);
+        if ("all".equals(profile) || !profiles.isValidProfileName(profile)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid profile name");
+        }
+        if (!profiles.knownProfile(profile)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown profile");
+        }
+        return profile;
+    }
+
+    private SkillManager selectedSkills() {
+        String profile = ProfileDatabaseScope.current();
+        return profile == null || "default".equals(profile) ? skillManager : profileSkills.forProfile(profile);
     }
 
     private void requireAdminLearningWriteAccess() {
@@ -51,7 +76,9 @@ public class LearningDashboardController {
 
     @GetMapping("/graph")
     public Map<String, Object> graph(@RequestParam(name = "profile", required = false) String profile) {
-        List<SkillManager.SkillInfo> skills = skillManager.listSkills().stream()
+        UserContext.requireCurrentAccess();
+        selectedProfile(profile, null);
+        List<SkillManager.SkillInfo> skills = selectedSkills().listSkills().stream()
             .filter(skill -> !skill.archived())
             .filter(skill -> !skill.disabled())
             .sorted(Comparator.comparing(SkillManager.SkillInfo::name))
@@ -114,6 +141,8 @@ public class LearningDashboardController {
         @RequestParam(name = "id") String id,
         @RequestParam(name = "profile", required = false) String profile
     ) {
+        UserContext.requireCurrentAccess();
+        selectedProfile(profile, null);
         NodeRef ref = parseNodeRef(id);
         if (ref.kind() == NodeKind.MEMORY) {
             MemoryEntry entry = memoryEntry(ref);
@@ -129,7 +158,7 @@ public class LearningDashboardController {
             ));
         }
 
-        SkillManager.SkillLookupResult lookup = skillManager.getSkillInfoMultiStrategy(id);
+        SkillManager.SkillLookupResult lookup = selectedSkills().getSkillInfoMultiStrategy(id);
         if (lookup.error() != null) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", lookup.error()));
         }
@@ -147,11 +176,17 @@ public class LearningDashboardController {
     }
 
     @DeleteMapping("/node")
-    public ResponseEntity<Map<String, Object>> deleteNode(@RequestBody(required = false) LearningNodeRef body) {
+    public ResponseEntity<Map<String, Object>> deleteNode(@RequestBody(required = false) LearningNodeRef body,
+            @RequestParam(name = "profile", required = false) String queryProfile) {
         requireAdminLearningWriteAccess();
         if (body == null || blank(body.id())) {
             return badRequest("id is required");
         }
+        String profile = selectedProfile(queryProfile, body.profile());
+        return ProfileDatabaseScope.call(profile, () -> deleteNodeInScope(body));
+    }
+
+    private ResponseEntity<Map<String, Object>> deleteNodeInScope(LearningNodeRef body) {
         NodeRef ref = parseNodeRef(body.id());
         try {
             if (ref.kind() == NodeKind.MEMORY) {
@@ -165,6 +200,10 @@ public class LearningDashboardController {
                 }
                 return ResponseEntity.ok(Map.of("ok", true, "message", "deleted memory from " + memoryFileName(ref.target())));
             }
+            if (!"default".equals(ProfileDatabaseScope.current())) {
+                return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
+                    .body(Map.of("ok", false, "message", "Archiving profile skills is not supported"));
+            }
             boolean archived = skillManager.archiveSkill(body.id());
             if (!archived) {
                 return badRequest("skill '" + body.id() + "' not found");
@@ -176,7 +215,8 @@ public class LearningDashboardController {
     }
 
     @PutMapping("/node")
-    public ResponseEntity<Map<String, Object>> editNode(@RequestBody(required = false) LearningNodeEdit body) {
+    public ResponseEntity<Map<String, Object>> editNode(@RequestBody(required = false) LearningNodeEdit body,
+            @RequestParam(name = "profile", required = false) String queryProfile) {
         requireAdminLearningWriteAccess();
         if (body == null || blank(body.id())) {
             return badRequest("id is required");
@@ -184,6 +224,11 @@ public class LearningDashboardController {
         if (body.content() == null) {
             return badRequest("content is required");
         }
+        String profile = selectedProfile(queryProfile, body.profile());
+        return ProfileDatabaseScope.call(profile, () -> editNodeInScope(body));
+    }
+
+    private ResponseEntity<Map<String, Object>> editNodeInScope(LearningNodeEdit body) {
         NodeRef ref = parseNodeRef(body.id());
         try {
             if (ref.kind() == NodeKind.MEMORY) {
@@ -202,10 +247,11 @@ public class LearningDashboardController {
                 return ResponseEntity.ok(Map.of("ok", true, "message", "updated memory in " + memoryFileName(ref.target())));
             }
 
-            if (skillManager.getSkillInfoMultiStrategy(body.id()).info() == null) {
+            SkillManager skills = selectedSkills();
+            if (skills.getSkillInfoMultiStrategy(body.id()).info() == null) {
                 return badRequest("skill '" + body.id() + "' not found");
             }
-            skillManager.saveSkill(body.id(), body.content(), WriteOrigin.USER);
+            skills.saveSkill(body.id(), body.content(), WriteOrigin.USER);
             return ResponseEntity.ok(Map.of("ok", true, "message", "updated '" + body.id() + "'"));
         } catch (IllegalArgumentException | SecurityException | UnsupportedOperationException | IllegalStateException e) {
             return badRequest(e.getMessage());

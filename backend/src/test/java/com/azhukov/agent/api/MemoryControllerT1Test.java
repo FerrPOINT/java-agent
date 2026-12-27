@@ -89,6 +89,32 @@ class MemoryControllerT1Test {
         }
     }
 
+    @Test
+    void centralAdminRecallsOwnMemory() throws Exception {
+        UserContext.setCentral(new com.pdlc.auth.HumanApplicationAccess("human-fixture", "admin",
+            java.util.Set.of("java-agent"), 1, true, java.time.Instant.now().plusSeconds(60),
+            System.nanoTime() + 60_000_000_000L));
+        try {
+            when(memoryProvider.recall("human-fixture", "", 100)).thenReturn(List.of("own fact"));
+            mockMvc.perform(get("/api/v1/agent/memory")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("own fact"));
+        } finally {
+            UserContext.clear();
+        }
+    }
+
+    @Test
+    void nativeAdminRecallRetainsDefaultScope() throws Exception {
+        UserContext.set("native-admin", UserContext.ROLE_ADMIN);
+        try {
+            when(memoryProvider.recall("default", "", 100)).thenReturn(List.of("default fact"));
+            mockMvc.perform(get("/api/v1/agent/memory")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("default fact"));
+        } finally {
+            UserContext.clear();
+        }
+    }
+
     // ── memory() ──
 
     @Test
