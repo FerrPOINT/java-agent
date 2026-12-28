@@ -1,7 +1,7 @@
 FROM eclipse-temurin:25.0.4.1_1-jdk-noble@sha256:0d623ea18d7b0fe1e12a2c0a920f7e950cad433387e5a49d3611e1507fa07602 AS builder
 WORKDIR /workspace
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
-COPY settings.gradle ./
+COPY settings.gradle gradle.properties ./
 COPY gradle ./gradle
 COPY gradlew ./
 # settings.gradle configures every module, so keep their build files available

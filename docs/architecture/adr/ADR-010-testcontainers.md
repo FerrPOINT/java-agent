@@ -41,7 +41,7 @@ an installed runtime database must never be supplied to this migration fixture.
 
 Default tests (the `test` task) still use H2 for speed. The `slowTest` Gradle task runs only `@Tag("slow")` tests, including real
 retry/backoff/timeout waits and the PostgreSQL fixture. It is manual only:
-`cd backend && ./gradlew slowTest`, the `Manual slow integration` workflow, or
+`./gradlew :backend:slowTest`, the `Manual slow integration` workflow, or
 `python3 scripts/release_verify.py --run-slow`. Ordinary PR/push CI,
 `build`/`check`, default release verification and `jacocoTestReport` do not invoke it.
 The default coverage report reads only the fast `test` execution data, even if
@@ -65,5 +65,5 @@ an earlier manual run left `slowTest.exec` on disk.
 
 Coverage uses separate reports for the two test sets: the measured fast backend
 floor is 79.05%, while the previous combined floor of 79.38% is retained by the
-manual `cd backend && ./gradlew fullCheck`. The bot floor stays 82.47%.
+manual `./gradlew :backend:fullCheck`. The bot floor stays 82.47%.
 Fast coverage never reads an old `slowTest.exec`; the full report has its own path.

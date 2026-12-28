@@ -37,7 +37,7 @@
 
 Обычные `test`, `check` и coverage используют быстрый набор. Долгие интеграционные
 проверки и реальные ожидания retry/timeout сохраняются в `slowTest` и запускаются
-только вручную: `cd backend && ./gradlew slowTest` либо через GitHub Actions
+только вручную: `./gradlew :backend:slowTest` либо через GitHub Actions
 `Manual slow integration`. В release verifier для этого нужен явный `--run-slow`;
 по умолчанию этап отмечается `NOT_RUN`. Live/E2E также требуют явного запуска.
 

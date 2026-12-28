@@ -23,8 +23,7 @@ The agent name is configurable via `agent.name` (defaults to `Джава аге�
 ## 6. Build & Run
 
 ```bash
-cd backend
-./gradlew test
+./gradlew :backend:test
 ./gradlew bootJar
 
 # Dev with real LLM

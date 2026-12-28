@@ -49,9 +49,8 @@ cd /opt/dev/java-agent
 ### `java -jar` (рекомендуется для реальных LLM-вызовов)
 
 ```bash
-cd backend
-./gradlew bootJar
-java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
+./gradlew :backend:bootJar
+java -jar backend/build/libs/backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=dev \
   --server.port=8090
 ```
@@ -61,8 +60,7 @@ java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
 ### `./gradlew bootRun` (для dev-итерации с noop/dev)
 
 ```bash
-cd backend
-./gradlew bootRun --args='--spring.profiles.active=noop'
+./gradlew :backend:bootRun --args='--spring.profiles.active=noop'
 ```
 
 `maxHeapSize = 2g` установлен в `build.gradle` как страховка от OOM.

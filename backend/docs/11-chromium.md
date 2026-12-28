@@ -80,8 +80,7 @@ curl http://localhost:8090/actuator/health
 Live-тест требует переменной:
 
 ```bash
-cd backend
-RUN_LIVE_CHROMIUM_TEST=true ./gradlew test \
+RUN_LIVE_CHROMIUM_TEST=true ./gradlew :backend:test \
   --tests 'com.azhukov.agent.tools.browser.ChromiumAutoStartLiveTest'
 ```
 
