@@ -26,6 +26,13 @@ Gradle image: Gradle загружается существующим committed w
 Четырёхкомпонентное OpenJDK обозначение не подставляется в SemVer вслепую.
 Источник: [Temurin installer v6](https://github.com/actions/setup-java/blob/v6/src/distributions/temurin/installer.ts).
 
+## Актуализация PDLC-TASK-93
+
+Корневой Gradle 9.9.2 объединяет сборки всех четырёх модулей. Backend JAR
+сохраняет опубликованное имя `java-agent-backend-0.0.1-SNAPSHOT.jar`.
+Команды CI, Docker, deployment и разработки используют явный модуль
+корневого workspace. Прежнее решение о двух wrappers заменено этим контрактом.
+
 ## Последствия
 
 Повторная сборка не меняет JDK из-за сдвига major tags. Плановое обновление

@@ -84,6 +84,7 @@ Authoritative source: `backend/src/main/resources/application.yml`. The value is
 | `server.tomcat.max-swallow-size` | `50MB` |
 | `server.tomcat.max-http-form-post-size` | `50MB` |
 | `agent.name` | `${AGENT_NAME:Джава агент}` |
+| `agent.workflow.base-url` | `${AGENT_WORKFLOW_BASE_URL:}` |
 | `agent.model.provider` | `${AGENT_MODEL_PROVIDER:openai-compatible}` |
 | `agent.model.base-url` | `${AGENT_MODEL_BASE_URL:http://localhost:11434/v1}` |
 | `agent.model.api-key` | `<operator supplied>` |
@@ -298,6 +299,8 @@ Authoritative source: `backend/src/main/resources/application.yml`. The value is
 | `agent.curator.prune-builtins` | `${AGENT_CURATOR_PRUNE_BUILTINS:true}` |
 | `agent.profile.name` | `${AGENT_PROFILE_NAME:default}` |
 | `agent.profile.base-dir` | `${AGENT_PROFILE_BASE_DIR:}` |
+| `agent.profile.base-instructions-dir` | `${AGENT_PROFILE_BASE_INSTRUCTIONS_DIR:}` |
+| `agent.profile.base-instructions-manifest-sha256` | `${AGENT_PROFILE_BASE_INSTRUCTIONS_MANIFEST_SHA256:}` |
 | `management.server.port` | `${MANAGEMENT_SERVER_PORT:}` |
 | `management.endpoints.web.exposure.include` | `health,info,metrics,prometheus` |
 | `management.endpoint.health.show-details` | `when_authorized` |
@@ -769,6 +772,8 @@ Authoritative source: `backend/src/main/java/com/azhukov/agent/config/AgentPrope
 | `AgentProperties.CuratorProperties.maxCuratorIterations` | `10` |
 | `AgentProperties.ProfileProperties.name` | `"default"` |
 | `AgentProperties.ProfileProperties.baseDir` | `""` |
+| `AgentProperties.ProfileProperties.baseInstructionsDir` | `""` |
+| `AgentProperties.ProfileProperties.baseInstructionsManifestSha256` | `""` |
 
 ### Telegram bot property fallbacks
 
@@ -855,6 +860,7 @@ Authoritative source: `cli/src/main/java/com/azhukov/agent/cli/CliProperties.jav
 | Field | Literal fallback |
 |---|---|
 | `CliProperties.backendUrl` | `"http://localhost:8090"` |
+| `CliProperties.profile` | `"default"` |
 | `CliProperties.newSession` | `false` |
 
 ## Direct Property Fallbacks
@@ -863,6 +869,9 @@ These settings are injected outside the three configuration-property classes.
 
 | Property | Default | Source |
 |---|---|---|
+| `agent.forge.base-url` | empty | `backend/src/main/java/com/azhukov/agent/tools/forge/ForgeTool.java` |
+| `agent.forge.instance-id` | empty | `backend/src/main/java/com/azhukov/agent/tools/forge/ForgeTool.java` |
+| `agent.tracker.base-url` | empty | `backend/src/main/java/com/azhukov/agent/tools/tracker/TrackerTool.java` |
 | `agent.delegate.stalled-after-seconds` | `900` seconds | `backend/src/main/java/com/azhukov/agent/service/StalledRunMonitor.java` |
 | `agent.transcription.enabled` | `false` | `telegram-bot/src/main/java/com/azhukov/agent/bot/media/InboundMediaHandler.java` |
 | `agent.tts.edge.command` | empty | `backend/src/main/java/com/azhukov/agent/service/tts/EdgeTtsProvider.java` |

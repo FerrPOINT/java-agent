@@ -3,9 +3,8 @@
 ## Build & Test
 
 Use Temurin **25.0.4.1+1-LTS**, matching CI and the pinned Docker stages.
-Always use the committed wrapper: the workspace wrapper is **9.6.1** and
-the standalone backend wrapper is **9.8.0**. Run backend/PG gates from
-`backend/`, and bot/CLI gates from the repository root.
+Always use the committed root wrapper **9.9.2**. Run backend/PG, bot and CLI
+gates from the repository root, selecting the corresponding Gradle module.
 
 ```bash
 # Compile

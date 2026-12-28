@@ -342,7 +342,7 @@ Run backend:
 
 ```bash
 cd backend
-java -jar build/libs/backend-0.0.1-SNAPSHOT.jar \
+java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=dev \
   --server.port=8090
 ```
@@ -351,7 +351,7 @@ Run a NoOp backend без LLM/PostgreSQL:
 
 ```bash
 cd backend
-java -jar build/libs/backend-0.0.1-SNAPSHOT.jar \
+java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=noop \
   --server.port=8090
 ```

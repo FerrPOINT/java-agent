@@ -27,11 +27,11 @@ The agent name is configurable via `agent.name` (defaults to `Джава аге�
 ./gradlew bootJar
 
 # Dev with real LLM
-java -jar build/libs/backend-0.0.1-SNAPSHOT.jar \
+java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=dev
 
 # NoOp / offline
-java -jar build/libs/backend-0.0.1-SNAPSHOT.jar \
+java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=noop
 
 # CLI REPL (connects to the backend)
