@@ -32,8 +32,8 @@ GitHub Actions workflows are not used in this fork. Run the existing Gradle
 gates locally; do not restore hosted workflows or Actions dependency updates.
 
 Local verification and Docker use Temurin **25.0.4.1+1-LTS**; all Docker stages pin image
-digests. Both committed wrappers use **9.9.2**: the repository root for bot/CLI and
-`backend/` for standalone backend gates. Both distributions are SHA-256 pinned.
+digests. The single committed wrapper at the repository root uses **9.9.2**
+with a pinned distribution SHA-256. Select backend, bot or CLI by Gradle module.
 
 ```bash
 cd /opt/dev/java-agent
@@ -49,9 +49,8 @@ cd /opt/dev/java-agent
 ### `java -jar` (рекомендуется для реальных LLM-вызовов)
 
 ```bash
-cd backend
-./gradlew bootJar
-java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
+./gradlew :backend:bootJar
+java -jar backend/build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=dev \
   --server.port=8090
 ```
@@ -61,8 +60,7 @@ java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
 ### `./gradlew bootRun` (для dev-итерации с noop/dev)
 
 ```bash
-cd backend
-./gradlew bootRun --args='--spring.profiles.active=noop'
+./gradlew :backend:bootRun --args='--spring.profiles.active=noop'
 ```
 
 `maxHeapSize = 2g` установлен в `build.gradle` как страховка от OOM.
@@ -73,9 +71,8 @@ Gradle daemon (~500MB–1GB) + app heap разделят одну JVM — при
 ### CLI (standalone, общается с backend через REST)
 
 ```bash
-cd cli
-./gradlew bootJar
-java -jar build/libs/java-agent-cli-0.0.1-SNAPSHOT.jar \
+./gradlew :cli:bootJar
+java -jar cli/build/libs/cli-0.0.1-SNAPSHOT.jar \
   --backend.url=http://localhost:8090 \
   --session.id=$(uuidgen)
 ```
@@ -120,7 +117,7 @@ SSE streaming для real-time token output. JLine autocomplete.
 |-----------|---------|
 | Java | Temurin 25.0.4.1+1 LTS |
 | Spring Boot | 4.1.0 |
-| Gradle | 9.9.2 (workspace и standalone backend, Groovy DSL) |
+| Gradle | 9.9.2 (корневой multi-project, Groovy DSL) |
 | Lombok | 1.18.38 |
 | MapStruct | 1.6.3 |
 | LangChain4j | 1.21.0 |
@@ -231,7 +228,7 @@ private final ScheduledExecutorService executor = Executors.newSingleThreadSched
 ### 5. Testing
 
 - `slowTest`, real retry/backoff/timeout waits, live and E2E suites run only by explicit manual request. Do not attach them to `build`, `check`, ordinary PR/push CI, default coverage, or the default release verifier. Preserve the tests in the manual lane; do not weaken their assertions or production timeouts to make a build fast.
-- Ordinary `test`/coverage keep the fast lane. Invoke `./gradlew slowTest` from `backend/`, the manual integration workflow, or `python3 scripts/release_verify.py --run-slow` when that qualification is requested.
+- Ordinary `test`/coverage keep the fast lane. Invoke `./gradlew :backend:slowTest` from the repository root, the manual integration workflow, or `python3 scripts/release_verify.py --run-slow` when that qualification is requested.
 
 - Точное число тестов берётся из XML текущего прогона; исторические totals не подтверждают новый commit.
 - Blocking LINE floors: fast backend 79.05%, manual combined backend 79.38%, bot 82.47%, source `docs/standards/coverage-baseline.json`. Tests precede the coverage ratchet; missing configured reports fail. The separate 80% backend summary is informational.

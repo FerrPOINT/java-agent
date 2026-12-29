@@ -54,6 +54,9 @@
     "shared": [
       "shared/**",
       "build.gradle",
+      "settings.gradle",
+      "gradlew",
+      "gradlew.bat",
       "gradle.properties",
       "gradle/**",
       ".github/**"
@@ -87,7 +90,7 @@
         "scripts/quality-make.sh",
         "scripts/tests/test_make_epoch.py",
         "scripts/gradle-context.py",
-        "backend/gradle/wrapper/gradle-wrapper.properties",
+        "gradle/wrapper/gradle-wrapper.properties",
         "gradle/test-lanes.json",
         "gradle/test-lanes.gradle",
         "*/src/test/**",
@@ -151,9 +154,9 @@
         "./gradlew",
         "--no-daemon",
         "--max-workers=2",
-        "test"
+        ":backend:test"
       ],
-      "cwd": "backend",
+      "cwd": ".",
       "inputs": [
         "**"
       ],
@@ -186,9 +189,9 @@
         "./gradlew",
         "--no-daemon",
         "--max-workers=2",
-        "bootJar"
+        ":backend:bootJar"
       ],
-      "cwd": "backend",
+      "cwd": ".",
       "inputs": [
         "**"
       ],
@@ -333,9 +336,9 @@
         "./gradlew",
         "--no-daemon",
         "--max-workers=2",
-        "e2eTest"
+        ":backend:e2eTest"
       ],
-      "cwd": "backend",
+      "cwd": ".",
       "inputs": [
         "**"
       ],
@@ -376,10 +379,10 @@
         "./gradlew",
         "--no-daemon",
         "--max-workers=2",
-        "test",
-        "jacocoTestReport"
+        ":backend:test",
+        ":backend:jacocoTestReport"
       ],
-      "cwd": "backend",
+      "cwd": ".",
       "inputs": [
         "**"
       ],
@@ -454,9 +457,9 @@
         "./gradlew",
         "--no-daemon",
         "--max-workers=2",
-        "slowTest"
+        ":backend:slowTest"
       ],
-      "cwd": "backend",
+      "cwd": ".",
       "inputs": [
         "**"
       ],
@@ -661,6 +664,8 @@
       "paths": [
         "*.gradle",
         "*.gradle.kts",
+        "gradlew",
+        "gradlew.bat",
         "gradle.properties",
         "gradle/**",
         "scripts/quality-gradle.sh",

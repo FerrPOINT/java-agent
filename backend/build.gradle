@@ -314,6 +314,7 @@ tasks.named('bootRun') {
     maxHeapSize = '2g'
 }
 tasks.named('bootJar') {
+    archiveBaseName = 'java-agent-backend'
     manifest {
         attributes 'Start-Class': 'com.azhukov.agent.JavaAgentApplication'
     }

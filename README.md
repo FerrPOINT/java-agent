@@ -15,7 +15,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Java-25-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 25" />
   <img src="https://img.shields.io/badge/Spring_Boot-4.2.0-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.2.0" />
-  <img src="https://img.shields.io/badge/Gradle-9.6.1-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle 9.6.1" />
+  <img src="https://img.shields.io/badge/Gradle-9.9.2-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle 9.9.2" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
   <img src="https://img.shields.io/badge/Flyway-12.4-CB0200?style=flat-square" alt="Flyway 12.4" />
   <img src="https://img.shields.io/badge/LangChain4j-1.18-111827?style=flat-square" alt="LangChain4j 1.18" />
@@ -33,18 +33,6 @@
 
 ---
 
-## Проверки без неявного долгого прогона
-
-Обычные `test`, `check` и coverage используют быстрый набор. Долгие интеграционные
-проверки и реальные ожидания retry/timeout сохраняются в `slowTest` и запускаются
-только вручную: `cd backend && ./gradlew slowTest` либо через GitHub Actions
-`Manual slow integration`. В release verifier для этого нужен явный `--run-slow`;
-по умолчанию этап отмечается `NOT_RUN`. Live/E2E также требуют явного запуска.
-
-Для быстрого backend-набора зафиксирован измеренный coverage baseline 79,05%;
-прежний общий порог 79,38% сохранён в ручном `fullCheck`. Порог bot остаётся
-82,47%. Отчёты разделены: быстрый coverage не читает старый `slowTest.exec`.
-
 ## 🎯 Позиционирование
 
 **Java Agent** — Java/Spring Boot agent-платформа для FerrPOINT: LLM runtime, OpenAI-compatible API, built-in tools, MCP client/server, Telegram gateway и standalone CLI REPL.
@@ -58,7 +46,7 @@
 | Поле | Значение |
 |---|---|
 | Модули | `backend`, `telegram-bot`, `cli` (+ `shared` DTO) |
-| Runtime | Temurin 25.0.4.1+1 LTS, Spring Boot 4.2.0; Gradle 9.9.2 (workspace и standalone backend) |
+| Runtime | Temurin 25.0.4.1+1 LTS, Spring Boot 4.2.0; Gradle 9.9.2 (единый workspace) |
 | Data | PostgreSQL 16, JPA/Hibernate, Flyway |
 | AI/tooling | LangChain4j 1.18, MCP Java SDK 2.0, Repomix MCP, built-in tool registry |
 | Interfaces | REST/SSE, OpenAI-compatible `/v1/*`, Telegram bot, CLI REPL |
@@ -104,6 +92,69 @@
 | CLI | Spring Boot, Picocli, JLine 4.7.1, ANSI Markdown renderer |
 | Bot | Telegram Bot API client, polling/webhook, streaming/edit-message delivery |
 | Codegen/helpers | Lombok, MapStruct, Jackson 3, Pebble templates, Resilience4j |
+
+<a name="quick-start"></a>
+
+## 🚀 Быстрый старт и поставка
+
+Запускайте принятый образ Java Agent из явно выбранного инициализированного
+workspace штатной [командой Base](https://github.com/FerrPOINT/services-base/blob/main/deploy/WORKSPACE_MANAGEMENT.md#команды).
+
+```bash
+pwsh -NoProfile -File /path/to/workspace/workspace.ps1 Start -Service java-agent-backend -Python python3
+```
+
+Base проверяет профиль, runtime и ресурсы выбранного workspace. Для нового образа
+используйте `Build` и `Apply` того же workspace. Compose-файлы Java Agent
+предназначены для standalone-окружений и изолированных проверок.
+
+Пути состояния, права, перенос старого writable layer, rollback и TTL описаны
+в [контракте хранения](docs/architecture/storage.md).
+
+The CLI image packages `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`
+inside its executable JAR under `META-INF`, alongside the license metadata.
+Profile regression tests load the shipped `application.yml` and verify that
+`AGENT_MODEL_*` overrides retain priority over legacy Ollama/OpenAI variables,
+while the legacy settings and operational defaults continue to work.
+CI enforces the existing backend and bot coverage floors after all module
+tests finish; a missing required LINE report fails the gate.
+
+| Compose file | Назначение |
+|---|---|
+| `docker-compose.dev.yml` | Standalone-шаблон backend и Telegram-бота |
+| `docker-compose.prod.yml` | Production-like stack на порту `8080` с PostgreSQL `5432` |
+| `docker-compose.local.yml` | Local dev fixture на `18090`/`18091` |
+| `docker-compose.e2e.yml` | E2E testing stack |
+
+Docker images используют `eclipse-temurin:25-jre-noble`; slim-образы ставят Chromium at runtime.
+
+### Роли PostgreSQL для чатов и журнала запусков
+
+Политики доступа по профилю действуют на таблицы `openai_run_states`,
+`openai_run_events`, `sessions`, `messages` и `session_cli_state`.
+Применяйте цепочку Flyway под владельцем схемы
+отдельно от работы приложения. Для запуска backend укажите рабочую роль
+в `DB_USER` и выключите Flyway через `SPRING_FLYWAY_ENABLED=false`.
+
+Те же политики защищают память, вложения, конфигурацию, схемы и OAuth MCP.
+При заданном `AGENT_PROFILE_BASE_DIR` или наличии стандартного каталога
+`profiles` backend принимает только подключения с действующими политиками
+на всех защищённых таблицах. Это относится и к запросам без выбранного профиля.
+
+Рабочей роли нужны доступ к схеме, операции с данными и права на используемые
+последовательности. Создавайте рабочую роль с `NOSUPERUSER` и `NOBYPASSRLS`.
+Владение таблицами, создание объектов в схеме и доступ к истории Flyway
+принадлежат роли миграции.
+Разрешите ей `EXECUTE` на `java_identity_profile_reference_count(text, text, text)`.
+Функция возвращает счётчик ссылок и признак неразрешённой ссылки для служебной
+проверки идентичности. Для OAuth callback разрешите рабочей роли `EXECUTE`
+на `java_mcp_oauth_callback_profile(text, text)`. Она возвращает профиль
+по точному состоянию и имени сервера без содержимого OAuth-записи.
+
+Под рабочей ролью `row_security_active` должна вернуть `true` для этих таблиц.
+Подключение без выбранного профиля должно получать пустые чаты и журнал запусков.
+Общий список в панели управления использует отдельную область только для чтения
+метаданных. Полные сообщения читаются в области конкретного профиля.
 
 <a name="api"></a>
 
@@ -291,7 +342,7 @@ Run backend:
 
 ```bash
 cd backend
-java -jar build/libs/backend-0.0.1-SNAPSHOT.jar \
+java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=dev \
   --server.port=8090
 ```
@@ -300,7 +351,7 @@ Run a NoOp backend без LLM/PostgreSQL:
 
 ```bash
 cd backend
-java -jar build/libs/backend-0.0.1-SNAPSHOT.jar \
+java -jar build/libs/java-agent-backend-0.0.1-SNAPSHOT.jar \
   --spring.profiles.active=noop \
   --server.port=8090
 ```
@@ -373,66 +424,18 @@ flowchart TD
     Bot --> Telegram[Telegram API]
 ```
 
-## 🚀 Deployment
+### Карта проекта
 
-Запускайте принятый образ Java Agent из явно выбранного инициализированного
-workspace штатной [командой Base](https://github.com/FerrPOINT/services-base/blob/main/deploy/WORKSPACE_MANAGEMENT.md#команды).
-
-```bash
-pwsh -NoProfile -File /path/to/workspace/workspace.ps1 Start -Service java-agent-backend -Python python3
+```text
+java-agent/
+├── backend/       # REST API, agent runtime, tools, MCP, persistence
+├── telegram-bot/  # Telegram gateway, command handlers, streaming, media
+├── cli/           # standalone REPL и REST client
+├── shared/        # общие REST DTO и client helpers
+├── e2e/           # декларативные HTTP и CLI сценарные наборы
+├── docs/          # архитектура, parity, hardening и operational документация
+└── scripts/       # детерминированные локальные проверки
 ```
-
-Base проверяет профиль, runtime и ресурсы выбранного workspace. Для нового образа
-используйте `Build` и `Apply` того же workspace. Compose-файлы Java Agent
-предназначены для standalone-окружений и изолированных проверок.
-
-Пути состояния, права, перенос старого writable layer, rollback и TTL описаны
-в [контракте хранения](docs/architecture/storage.md).
-
-The CLI image packages `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`
-inside its executable JAR under `META-INF`, alongside the license metadata.
-Profile regression tests load the shipped `application.yml` and verify that
-`AGENT_MODEL_*` overrides retain priority over legacy Ollama/OpenAI variables,
-while the legacy settings and operational defaults continue to work.
-CI enforces the existing backend and bot coverage floors after all module
-tests finish; a missing required LINE report fails the gate.
-
-| Compose file | Назначение |
-|---|---|
-| `docker-compose.dev.yml` | Standalone-шаблон backend и Telegram-бота |
-| `docker-compose.prod.yml` | Production-like stack на порту `8080` с PostgreSQL `5432` |
-| `docker-compose.local.yml` | Local dev fixture на `18090`/`18091` |
-| `docker-compose.e2e.yml` | E2E testing stack |
-
-Docker images используют `eclipse-temurin:25-jre-noble`; slim-образы ставят Chromium at runtime.
-
-### Роли PostgreSQL для чатов и журнала запусков
-
-Политики доступа по профилю действуют на таблицы `openai_run_states`,
-`openai_run_events`, `sessions`, `messages` и `session_cli_state`.
-Применяйте цепочку Flyway под владельцем схемы
-отдельно от работы приложения. Для запуска backend укажите рабочую роль
-в `DB_USER` и выключите Flyway через `SPRING_FLYWAY_ENABLED=false`.
-
-Те же политики защищают память, вложения, конфигурацию, схемы и OAuth MCP.
-При заданном `AGENT_PROFILE_BASE_DIR` или наличии стандартного каталога
-`profiles` backend принимает только подключения с действующими политиками
-на всех защищённых таблицах. Это относится и к запросам без выбранного профиля.
-
-Рабочей роли нужны доступ к схеме, операции с данными и права на используемые
-последовательности. Создавайте рабочую роль с `NOSUPERUSER` и `NOBYPASSRLS`.
-Владение таблицами, создание объектов в схеме и доступ к истории Flyway
-принадлежат роли миграции.
-Разрешите ей `EXECUTE` на `java_identity_profile_reference_count(text, text, text)`.
-Функция возвращает счётчик ссылок и признак неразрешённой ссылки для служебной
-проверки идентичности. Для OAuth callback разрешите рабочей роли `EXECUTE`
-на `java_mcp_oauth_callback_profile(text, text)`. Она возвращает профиль
-по точному состоянию и имени сервера без содержимого OAuth-записи.
-
-Под рабочей ролью `row_security_active` должна вернуть `true` для этих таблиц.
-Подключение без выбранного профиля должно получать пустые чаты и журнал запусков.
-Общий список в панели управления использует отдельную область только для чтения
-метаданных. Полные сообщения читаются в области конкретного профиля.
 
 <a name="boundaries"></a>
 
@@ -502,18 +505,17 @@ Compose project по правилам Base [LOCAL_GROUPS.md](../services-base/de
 
 GitHub Actions прогоняет README-evidence, docs-ratchet, tests, bootJar build и Markdown/YAML lint; Docker Compose E2E и smoke запускаются локально по необходимости.
 
-## 🧭 Project Map
+### Проверки без неявного долгого прогона
 
-```text
-java-agent/
-├── backend/       # REST API, agent runtime, tools, MCP, persistence
-├── telegram-bot/  # Telegram gateway, command handlers, streaming, media
-├── cli/           # standalone REPL и REST client
-├── shared/        # общие REST DTO и client helpers
-├── e2e/           # декларативные HTTP и CLI сценарные наборы
-├── docs/          # архитектура, parity, hardening и operational документация
-└── scripts/       # детерминированные локальные проверки
-```
+Обычные `test`, `check` и coverage используют быстрый набор. Долгие интеграционные
+проверки и реальные ожидания retry/timeout сохраняются в `slowTest` и запускаются
+только вручную: `./gradlew :backend:slowTest` либо через GitHub Actions
+`Manual slow integration`. В release verifier для этого нужен явный `--run-slow`;
+по умолчанию этап отмечается `NOT_RUN`. Live/E2E также требуют явного запуска.
+
+Для быстрого backend-набора зафиксирован измеренный coverage baseline 79,05%;
+прежний общий порог 79,38% сохранён в ручном `fullCheck`. Порог bot остаётся
+82,47%. Отчёты разделены: быстрый coverage не читает старый `slowTest.exec`.
 
 ## 📚 Документы
 
