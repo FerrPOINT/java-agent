@@ -8,8 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Hermes /queue parity: the queued prompt is merged into EXACTLY ONE next turn
- * (consume-once). After applyCliState reports consumption, a caller clearing the
- * persisted value must observe the flag reset, and a second apply over the same
+ * (consume-once). Each apply reports its own consumption, and a second apply over the same
  * session must not re-merge the queued block.
  */
 class CliStateApplierQueueConsumeTest {
@@ -32,18 +31,16 @@ class CliStateApplierQueueConsumeTest {
         session.setUserId("u1");
         session.setCliStateValue("queuedPrompt", "remember this once");
 
-        ChatRequest first = applier.applyCliState(minimalRequest("turn one"), session);
-        assertThat(first.message()).contains("[Queued context]").contains("remember this once");
-        // The turn that merged it must report consumption so callers can clear the value.
-        assertThat(applier.consumeQueuedPromptFlag()).isTrue();
-        assertThat(applier.consumeQueuedPromptFlag()).isFalse(); // flag itself is one-shot
+        var first = applier.apply(minimalRequest("turn one"), session);
+        assertThat(first.request().message()).contains("[Queued context]").contains("remember this once");
+        assertThat(first.queuedPromptConsumed()).isTrue();
 
         // Simulate the caller's write-tx clear:
         session.removeCliStateValue("queuedPrompt");
 
-        ChatRequest second = applier.applyCliState(minimalRequest("turn two"), session);
-        assertThat(second.message()).doesNotContain("[Queued context]").contains("turn two");
-        assertThat(applier.consumeQueuedPromptFlag()).isFalse();
+        var second = applier.apply(minimalRequest("turn two"), session);
+        assertThat(second.request().message()).doesNotContain("[Queued context]").contains("turn two");
+        assertThat(second.queuedPromptConsumed()).isFalse();
     }
 
     @Test
@@ -53,8 +50,8 @@ class CliStateApplierQueueConsumeTest {
         session.setUserId("u1");
 
         ChatRequest withQueued = full("hello", "one-shot queue");
-        ChatRequest applied = applier.applyCliState(withQueued, session);
-        assertThat(applied.message()).contains("[Queued context]").contains("one-shot queue");
-        assertThat(applier.consumeQueuedPromptFlag()).isTrue();
+        var applied = applier.apply(withQueued, session);
+        assertThat(applied.request().message()).contains("[Queued context]").contains("one-shot queue");
+        assertThat(applied.queuedPromptConsumed()).isTrue();
     }
 }

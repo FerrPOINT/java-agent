@@ -18,14 +18,14 @@ class CliStateApplierQueuedPromptTest {
             java.util.UUID.randomUUID(), "main", null, null);
 
         CliStateApplier applier = new CliStateApplier(null);
-        var applied = applier.applyCliState(req, e);
-        assertThat(applied.message()).contains("follow-up");
-        assertThat(applier.consumeQueuedPromptFlag()).isTrue();
+        var applied = applier.apply(req, e);
+        assertThat(applied.request().message()).contains("follow-up");
+        assertThat(applied.queuedPromptConsumed()).isTrue();
 
         e.removeCliStateValue("queuedPrompt");
         assertThat(e.getCliStateValue("queuedPrompt")).isNull();
-        var applied2 = applier.applyCliState(req, e);
-        assertThat(applied2.message()).doesNotContain("follow-up");
-        assertThat(applier.consumeQueuedPromptFlag()).isFalse();
+        var applied2 = applier.apply(req, e);
+        assertThat(applied2.request().message()).doesNotContain("follow-up");
+        assertThat(applied2.queuedPromptConsumed()).isFalse();
     }
 }

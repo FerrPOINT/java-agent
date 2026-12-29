@@ -65,7 +65,7 @@ class CliStateApplierAttachmentsTest {
     @Test
     void noAttachmentsLeaveMessageUnchanged() {
         CliStateApplier applier = new CliStateApplier(prov(null));
-        ChatRequest out = applier.applyCliState(requestWith(null), session());
+        ChatRequest out = applier.apply(requestWith(null), session()).request();
         assertThat(out.message()).isEqualTo("look at this");
     }
 
@@ -80,8 +80,8 @@ class CliStateApplierAttachmentsTest {
         Mockito.when(service.contentPath("att_text", "user-1", "default")).thenReturn(Optional.of(textFile));
 
         CliStateApplier applier = new CliStateApplier(prov(service));
-        ChatRequest out = applier.applyCliState(
-            requestWith(List.of(AttachmentRef.of("att_text"))), session());
+        ChatRequest out = applier.apply(
+            requestWith(List.of(AttachmentRef.of("att_text"))), session()).request();
 
         assertThat(out.message())
             .contains("look at this")
@@ -101,8 +101,8 @@ class CliStateApplierAttachmentsTest {
         Mockito.when(service.contentPath("att_img", "user-1", "default")).thenReturn(Optional.of(image));
 
         CliStateApplier applier = new CliStateApplier(prov(service));
-        ChatRequest out = applier.applyCliState(
-            requestWith(List.of(AttachmentRef.of("att_img"))), session());
+        ChatRequest out = applier.apply(
+            requestWith(List.of(AttachmentRef.of("att_img"))), session()).request();
 
         assertThat(out.message())
             .contains("[Attachment: cat.png | image/png | 11 bytes")
@@ -116,8 +116,8 @@ class CliStateApplierAttachmentsTest {
         AttachmentArtifactService service = Mockito.mock(AttachmentArtifactService.class);
 
         CliStateApplier applier = new CliStateApplier(prov(service));
-        ChatRequest out = applier.applyCliState(
-            requestWith(List.of(AttachmentRef.of("att_missing"))), session());
+        ChatRequest out = applier.apply(
+            requestWith(List.of(AttachmentRef.of("att_missing"))), session()).request();
 
         assertThat(out.message()).contains("[unavailable: att_missing]");
     }
@@ -130,8 +130,8 @@ class CliStateApplierAttachmentsTest {
             com.azhukov.agent.core.security.UserContext.ROLE_USER);
         try {
             CliStateApplier applier = new CliStateApplier(prov(service));
-            ChatRequest out = applier.applyCliState(
-                requestWith(List.of(AttachmentRef.of("att_private"))), session());
+            ChatRequest out = applier.apply(
+                requestWith(List.of(AttachmentRef.of("att_private"))), session()).request();
 
             assertThat(out.message()).contains("[unavailable: att_private]");
             Mockito.verify(service).find("att_private", "user-a", "default");
@@ -148,10 +148,10 @@ class CliStateApplierAttachmentsTest {
         var request = requestWith(List.of(AttachmentRef.of("att_private"))).withUserId("sender");
         try {
             com.azhukov.agent.core.security.UserContext.set("gateway", com.azhukov.agent.core.security.UserContext.ROLE_ADMIN);
-            applier.applyCliState(request, null);
+            applier.apply(request, null);
             Mockito.verify(service).find("att_private", "sender", "default");
             com.azhukov.agent.core.security.UserContext.set("ordinary", com.azhukov.agent.core.security.UserContext.ROLE_USER);
-            applier.applyCliState(request, null);
+            applier.apply(request, null);
             Mockito.verify(service).find("att_private", "ordinary", "default");
             Mockito.verify(service, Mockito.never()).find("att_private", null, "default");
         } finally {
@@ -168,8 +168,8 @@ class CliStateApplierAttachmentsTest {
         try {
             com.azhukov.agent.core.security.UserContext.set("gateway", com.azhukov.agent.core.security.UserContext.ROLE_ADMIN);
             var applier = new CliStateApplier(prov(service));
-            applier.applyCliState(request, session);
-            applier.applyCliState(request, session);
+            applier.apply(request, session);
+            applier.apply(request, session);
             Mockito.verify(service, Mockito.times(2)).find("att_private", "session-owner", "default");
             Mockito.verify(service, Mockito.never()).find("att_private", null, "default");
             Mockito.verify(service, Mockito.never()).contentPath(Mockito.anyString(), Mockito.anyString(), org.mockito.ArgumentMatchers.eq("default"));
@@ -182,8 +182,8 @@ class CliStateApplierAttachmentsTest {
     void invalidRefsAreSkippedEntirely() {
         AttachmentArtifactService service = Mockito.mock(AttachmentArtifactService.class);
         CliStateApplier applier = new CliStateApplier(prov(service));
-        ChatRequest out = applier.applyCliState(
-            requestWith(java.util.Arrays.asList(new AttachmentRef("not-an-id", null, null), null)), session());
+        ChatRequest out = applier.apply(
+            requestWith(java.util.Arrays.asList(new AttachmentRef("not-an-id", null, null), null)), session()).request();
 
         assertThat(out.message()).isEqualTo("look at this");
         Mockito.verifyNoInteractions(service);
@@ -200,8 +200,8 @@ class CliStateApplierAttachmentsTest {
         Mockito.when(service.contentPath("att_big", "user-1", "default")).thenReturn(Optional.of(textFile));
 
         CliStateApplier applier = new CliStateApplier(prov(service));
-        ChatRequest out = applier.applyCliState(
-            requestWith(List.of(AttachmentRef.of("att_big"))), session());
+        ChatRequest out = applier.apply(
+            requestWith(List.of(AttachmentRef.of("att_big"))), session()).request();
 
         assertThat(out.message()).contains("[...truncated ");
         assertThat(out.message().length()).isLessThan(10_000);
@@ -214,7 +214,7 @@ class CliStateApplierAttachmentsTest {
         // still resolve, degrading honestly when the service is absent.
         CliStateApplier applier = new CliStateApplier(prov(null));
         ChatRequest request = requestWith(List.of(AttachmentRef.of("att_x")));
-        ChatRequest out = applier.applyCliState(request, null);
+        ChatRequest out = applier.apply(request, null).request();
         assertThat(out.message()).contains("[Attachments]").contains("att_x");
         assertThat(out.attachments()).isEqualTo(request.attachments());
     }
@@ -223,7 +223,7 @@ class CliStateApplierAttachmentsTest {
     void nullSessionWithoutAttachmentsReturnsSameRequest() {
         CliStateApplier applier = new CliStateApplier(prov(null));
         ChatRequest request = requestWith(null);
-        ChatRequest out = applier.applyCliState(request, null);
+        ChatRequest out = applier.apply(request, null).request();
         assertThat(out).isSameAs(request);
     }
 }

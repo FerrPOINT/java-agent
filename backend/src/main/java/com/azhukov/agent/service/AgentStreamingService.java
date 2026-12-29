@@ -21,7 +21,6 @@ import com.azhukov.agent.core.model.Session;
 import com.azhukov.agent.core.model.ToolCall;
 import com.azhukov.agent.core.model.ToolDefinition;
 import com.azhukov.agent.core.model.ToolResult;
-import com.azhukov.agent.core.agent.CliStateApplier;
 import com.azhukov.agent.core.agent.InterruptToken;
 import com.azhukov.agent.core.agent.AgentSessionResolver;
 import com.azhukov.agent.core.agent.SessionLineageService;
@@ -129,7 +128,7 @@ public class AgentStreamingService {
     private final ToolResultFormatter toolResultFormatter;
     private final AgentSessionResolver sessionResolver;
     private final SessionLineageService sessionLineageService;
-    private final CliStateApplier cliStateApplier;
+    private final CliTurnStateService cliTurnStateService;
     private final AgentMetrics agentMetrics;
     private final ConversationCompressor conversationCompressor;
     private final ModelMetadataService modelMetadataService;
@@ -288,35 +287,6 @@ public class AgentStreamingService {
             AgentSessionResolver.requireAccessible(session, "default"));
     }
 
-    /**
-     * Apply CLI runtime settings from the request to the session.
-     * Wraps the SessionEntity load and cliState initialization in a
-     * read-only transaction to avoid LazyInitializationException when
-     * the lazy cliState ElementCollection is accessed from the async
-     * streaming thread.
-     */
-    private ChatRequest applyCliState(ChatRequest request) {
-        SessionEntity session = request.sessionId() == null ? null
-            : transactionTemplate.execute(status -> {
-                SessionEntity e = sessionRepository.findById(request.sessionId()).orElse(null);
-                if (e != null) {
-                    // Force-initialize the lazy cliState collection inside the tx
-                    // so CliStateApplier can safely read values after the tx closes.
-                    org.hibernate.Hibernate.initialize(e.getCliState());
-                }
-                return e;
-            });
-        ChatRequest applied = cliStateApplier.applyCliState(request, session);
-        // Hermes /queue semantics: the queued prompt is consumed by THIS turn —
-        // clear the persisted value so later turns don't replay stale context.
-        if (session != null && cliStateApplier.consumeQueuedPromptFlag()) {
-            transactionTemplate.executeWithoutResult(status ->
-                sessionRepository.findById(request.sessionId())
-                    .ifPresent(e -> e.removeCliStateValue("queuedPrompt")));
-        }
-        return applied;
-    }
-
     SseEmitter streamTurn(ChatRequest request, SseEmitter emitter) {
         ChatRequest scopedRequest = request.withUserId(UserContext.effectiveUserId(request.userId()));
         String requestUser = UserContext.getUserId();
@@ -375,15 +345,23 @@ public class AgentStreamingService {
                 }
                 long __turnStart = System.currentTimeMillis();
                 try {
-                    ChatRequest applied = applyCliState(scopedRequest);
-                    var resolved = resolveStreamSession(applied);
+                    var resolved = resolveStreamSession(scopedRequest);
                     if (sessionTurnLockManager != null
                             && (!locked || !resolved.session().id().equals(lockSessionId))) {
+                        UUID resolvedLockSessionId = resolved.session().id();
+                        boolean resolvedLocked = sessionTurnLockManager.tryAcquire(resolvedLockSessionId, 30);
+                        if (!resolvedLocked) {
+                            eventHelper().send(emitter, new StreamEvent("error", null, null,
+                                "Session " + resolvedLockSessionId + " is busy (another turn is in progress). Retry later."), streamCtx);
+                            eventHelper().safeComplete(emitter);
+                            return;
+                        }
                         if (locked) sessionTurnLockManager.release(lockSessionId);
-                        lockSessionId = resolved.session().id();
-                        locked = sessionTurnLockManager.tryAcquire(lockSessionId, 30);
-                        if (!locked) throw new IllegalStateException("Session is busy: " + lockSessionId);
+                        lockSessionId = resolvedLockSessionId;
+                        locked = true;
                     }
+                    ChatRequest applied = cliTurnStateService.apply(
+                        scopedRequest, resolved.isNew() ? null : resolved.session().id());
                     runAgenticLoop(applied, emitter, streamCtx, resolved);
                 } finally {
                     long __turnMs = System.currentTimeMillis() - __turnStart;

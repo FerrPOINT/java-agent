@@ -156,7 +156,8 @@ class AgentControllerBranchCoverageTest {
         RuntimeSettingsController controller = new RuntimeSettingsController(
             cliRuntimeSettingsService, agentProperties,
             memoryProvider, ttsService, transcriptionService,
-            runtimeConfigService, agentRuntimeService, urlSafetyHandler
+            runtimeConfigService, agentRuntimeService, urlSafetyHandler,
+            new com.azhukov.agent.core.agent.SessionTurnLockManager()
         );
         return MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(new com.fasterxml.jackson.databind.ObjectMapper()))

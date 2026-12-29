@@ -28,81 +28,81 @@ class CliStateApplierTest {
     }
 
     @Test
-    void applyCliState_nullSession_returnsOriginalRequest() {
+    void apply_nullSession_returnsOriginalRequest() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
-        ChatRequest result = applier.applyCliState(request, null);
+        ChatRequest result = applier.apply(request, null).request();
         assertThat(result).isSameAs(request);
     }
 
     @Test
-    void applyCliState_noCliState_returnsOriginalMessage() {
+    void apply_noCliState_returnsOriginalMessage() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.message()).isEqualTo("Hello");
     }
 
     @Test
-    void applyCliState_withGoalPrependsGoalBlock() {
+    void apply_withGoalPrependsGoalBlock() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("goal", "fix all bugs");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.message()).contains("[Standing Goal]");
         assertThat(result.message()).contains("fix all bugs");
         assertThat(result.message()).contains("Hello");
     }
 
     @Test
-    void applyCliState_goalPausedSkipsGoalBlock() {
+    void apply_goalPausedSkipsGoalBlock() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("goal", "fix all bugs");
         entity.setCliStateValue("goalPaused", "true");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.message()).doesNotContain("[Standing Goal]");
         assertThat(result.message()).contains("Hello");
     }
 
     @Test
-    void applyCliState_withSubgoalsPrependsSubgoalsBlock() {
+    void apply_withSubgoalsPrependsSubgoalsBlock() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("subgoals", "bug1\nbug2\nbug3");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.message()).contains("[Subgoals]");
         assertThat(result.message()).contains("bug1\nbug2\nbug3");
     }
 
     @Test
-    void applyCliState_withSubgoalPrependsGoalSubgoalBlock() {
+    void apply_withSubgoalPrependsGoalSubgoalBlock() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setSubgoal("Complete the migration");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.message()).contains("[Goal/Subgoal]");
         assertThat(result.message()).contains("Complete the migration");
     }
 
     @Test
-    void applyCliState_withQueuedPromptPrependsQueuedContext() {
+    void apply_withQueuedPromptPrependsQueuedContext() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("queuedPrompt", "Additional context info");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.message()).contains("[Queued context]");
         assertThat(result.message()).contains("Additional context info");
     }
 
     @Test
-    void applyCliState_allBlocksPresentInCorrectOrder() {
+    void apply_allBlocksPresentInCorrectOrder() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("goal", "my goal");
         entity.setCliStateValue("subgoals", "sub1\nsub2");
         entity.setSubgoal("current subgoal");
         entity.setCliStateValue("queuedPrompt", "queued info");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
 
         String msg = result.message();
         int goalIdx = msg.indexOf("[Standing Goal]");
@@ -118,34 +118,34 @@ class CliStateApplierTest {
     }
 
     @Test
-    void applyCliState_requestReasoningEffortOverridesSession() {
+    void apply_requestReasoningEffortOverridesSession() {
         ChatRequest request = new ChatRequest(
             SESSION_ID, "Hello", null, 10_000L, null,
             "high", null, null, null,
             null, null, null, null, null, null, null, null, null, null, null);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("reasoningEffort", "low");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.reasoningEffort()).isEqualTo("high");
     }
 
     @Test
-    void applyCliState_sessionReasoningEffortUsedWhenRequestIsNull() {
+    void apply_sessionReasoningEffortUsedWhenRequestIsNull() {
         ChatRequest request = ChatRequest.simple(SESSION_ID, "Hello", null, 10_000L);
         SessionEntity entity = newSessionEntity();
         entity.setCliStateValue("reasoningEffort", "medium");
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.reasoningEffort()).isEqualTo("medium");
     }
 
     @Test
-    void applyCliState_queuedPromptConsumedFromRequest() {
+    void apply_queuedPromptConsumedFromRequest() {
         ChatRequest request = new ChatRequest(
             SESSION_ID, "Hello", null, 10_000L, null,
             null, null, null, null,
             null, null, "request-queued", null, null, null, null, null, null, null, null);
         SessionEntity entity = newSessionEntity();
-        ChatRequest result = applier.applyCliState(request, entity);
+        ChatRequest result = applier.apply(request, entity).request();
         assertThat(result.queuedPrompt()).isNull(); // consumed
         assertThat(result.message()).contains("[Queued context]");
         assertThat(result.message()).contains("request-queued");

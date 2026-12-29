@@ -80,7 +80,7 @@ class ResetAndBackgroundReviewGateTest {
             null,                              // 19 runtimeConfigService
             transactionTemplate,               // 20 transactionTemplate
             sessionResolver,                     // 21 sessionResolver
-            null,                              // 22 cliStateApplier
+            null,                              // 22 cliTurnStateService
             null,                              // 23 sessionCompressionHelper
             null,                              // 24 contextCompressor
             null,                              // 25 modelMetadataService

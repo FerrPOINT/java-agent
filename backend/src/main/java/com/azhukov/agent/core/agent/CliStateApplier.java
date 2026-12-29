@@ -27,9 +27,7 @@ import java.nio.file.Path;
 @Component
 public class CliStateApplier {
 
-    /** True when the last applyCliState merged a queued prompt that must be cleared. */
-    private final java.util.concurrent.atomic.AtomicBoolean consumedQueuedPrompt =
-        new java.util.concurrent.atomic.AtomicBoolean(false);
+    public record AppliedState(ChatRequest request, boolean queuedPromptConsumed) {}
 
     private final ObjectProvider<AttachmentArtifactService> attachmentsProvider;
 
@@ -47,18 +45,18 @@ public class CliStateApplier {
      *
      * @param request the incoming chat request
      * @param session the session entity (may be {@code null})
-     * @return a new {@link ChatRequest} with merged message and resolved fields
+     * @return the request with merged fields and this call's queue-consumption result
      */
-    public ChatRequest applyCliState(ChatRequest request, SessionEntity session) {
+    public AppliedState apply(ChatRequest request, SessionEntity session) {
         if (session == null) {
             // WP-11: no session entity (first turn — the session is created
             // later by the resolver) still resolves attachment references:
             // they are request-scoped, not session-scoped.
             if (request.attachments() == null || request.attachments().isEmpty()) {
-                return request;
+                return new AppliedState(request, false);
             }
             String withAttachments = appendAttachments(request.message(), request.attachments(), attachmentOwner(request, null), "default");
-            return new ChatRequest(
+            return new AppliedState(new ChatRequest(
                 request.sessionId(), withAttachments,
                 request.delegationDepth(), request.timeoutMs(),
                 request.model(), request.provider(), request.baseUrl(), request.apiKey(),
@@ -69,7 +67,7 @@ public class CliStateApplier {
                 request.cdpUrl(), null, request.userId(), request.username(),
                 request.firstName(), request.languageCode(), request.chatType(),
                 request.serviceTier(), request.yoloMode(), request.verboseMode(),
-                request.footerEnabled(), request.chatId(), request.threadId(), request.attachments());
+                request.footerEnabled(), request.chatId(), request.threadId(), request.attachments()), false);
         }
         String reasoningEffort = request.reasoningEffort() != null ? request.reasoningEffort() : session.getCliStateValue("reasoningEffort");
         String personality = request.personality() != null ? request.personality() : session.getCliStateValue("personality");
@@ -84,9 +82,7 @@ public class CliStateApplier {
         String finalMessage = buildMergedMessage(request.message(), queuedPrompt, goal, subgoals, subgoal);
         String withAttachments = appendAttachments(finalMessage, request.attachments(), attachmentOwner(request, session), session.getProfile());
         // Hermes /queue semantics: the queued prompt applies to the NEXT turn only.
-        // Mark it consumed so callers can clear the persisted value inside a write tx.
-        this.consumedQueuedPrompt.set(queuedPrompt != null && !queuedPrompt.isBlank());
-        return new ChatRequest(
+        return new AppliedState(new ChatRequest(
             request.sessionId(),
             withAttachments,
             request.delegationDepth(),
@@ -119,7 +115,7 @@ public class CliStateApplier {
             request.chatId(),
             request.threadId(),
             request.attachments()
-        );
+        ), queuedPrompt != null && !queuedPrompt.isBlank());
     }
 
     /**
@@ -227,8 +223,4 @@ public class CliStateApplier {
             ? artifact.fileName() : artifact.id();
     }
 
-    /** Whether the last {@link #applyCliState} consumed a queued prompt (callers clear it in a write tx). */
-    public boolean consumeQueuedPromptFlag() {
-        return consumedQueuedPrompt.getAndSet(false);
-    }
 }

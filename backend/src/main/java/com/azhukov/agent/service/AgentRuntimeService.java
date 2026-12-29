@@ -5,7 +5,6 @@ import com.azhukov.agent.shared.dto.ChatResponseDto;
 import com.azhukov.agent.api.mapper.DomainDtoMapper;
 import com.azhukov.agent.config.AgentProperties;
 import com.azhukov.agent.core.agent.AgentRuntime;
-import com.azhukov.agent.core.agent.CliStateApplier;
 import com.azhukov.agent.core.agent.AgentSessionResolver;
 import com.azhukov.agent.core.agent.SessionMutationLock;
 import com.azhukov.agent.core.security.UserContext;
@@ -95,7 +94,7 @@ public class AgentRuntimeService {
     private ProfileModelRouting profileModelRouting;
     private final TransactionTemplate transactionTemplate;
     private final AgentSessionResolver sessionResolver;
-    private final CliStateApplier cliStateApplier;
+    private final CliTurnStateService cliTurnStateService;
     private final SessionCompressionHelper sessionCompressionHelper;
     private final com.azhukov.agent.core.context.ContextCompressor contextCompressor;
     private final com.azhukov.agent.core.metadata.ModelMetadataService modelMetadataService;
@@ -132,17 +131,19 @@ public class AgentRuntimeService {
         if (request.sessionId() != null) {
             requireSessionOwnership(request.sessionId());
         }
-        ChatRequest applied = applyCliState(request);
         String sessionUserId = UserContext.effectiveUserId(
-            applied.userId() != null && !applied.userId().isBlank()
-                ? applied.userId() : AgentProperties.DEFAULT_USER_ID);
-        String sessionSource = applied.chatType() != null && !applied.chatType().isBlank() ? "telegram" : "cli";
+            request.userId() != null && !request.userId().isBlank()
+                ? request.userId() : AgentProperties.DEFAULT_USER_ID);
+        String sessionSource = request.chatType() != null && !request.chatType().isBlank() ? "telegram" : "cli";
         var resolved = sessionResolver.resolveOrCreate(
-            applied.sessionId(), sessionUserId, properties.getModel().getModelName(), sessionSource);
+            request.sessionId(), sessionUserId, properties.getModel().getModelName(), sessionSource);
         boolean isNew = resolved.isNew();
         // Delivery formatting follows this request; persisted session provenance stays unchanged.
         Session session = resolved.session().withMetadata("platform", sessionSource);
-        return sessionTurnLockManager.withTurn(session.id(), () -> runResolvedTurn(applied, session, isNew));
+        return sessionTurnLockManager.withTurn(session.id(), () -> {
+            ChatRequest applied = cliTurnStateService.apply(request, isNew ? null : session.id());
+            return runResolvedTurn(applied, session, isNew);
+        });
     }
 
     private ChatResponseDto runResolvedTurn(ChatRequest applied, Session session, boolean isNew) {
@@ -731,32 +732,6 @@ public class AgentRuntimeService {
             }
             return null;
         });
-    }
-
-    /**
-     * Apply CLI runtime settings from the request to the session.
-     * Wraps the SessionEntity load and cliState initialization in a
-     * read-only transaction to avoid LazyInitializationException when
-     * the lazy cliState ElementCollection is accessed outside a Hibernate session.
-     */
-    private ChatRequest applyCliState(ChatRequest request) {
-        SessionEntity session = request.sessionId() == null ? null
-            : transactionTemplate.execute(status -> {
-                SessionEntity e = sessionRepository.findById(request.sessionId()).orElse(null);
-                if (e != null) {
-                    org.hibernate.Hibernate.initialize(e.getCliState());
-                }
-                return e;
-            });
-        ChatRequest applied = cliStateApplier.applyCliState(request, session);
-        // Hermes /queue semantics: the queued prompt is consumed by THIS turn —
-        // clear the persisted value so later turns don't replay stale context.
-        if (session != null && cliStateApplier.consumeQueuedPromptFlag()) {
-            transactionTemplate.executeWithoutResult(status ->
-                sessionRepository.findById(request.sessionId())
-                    .ifPresent(e -> e.removeCliStateValue("queuedPrompt")));
-        }
-        return applied;
     }
 
     private ModelRequestOptions toModelOptions(ChatRequest request, Session session) {
