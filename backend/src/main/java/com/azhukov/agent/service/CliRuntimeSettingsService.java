@@ -34,6 +34,12 @@ public class CliRuntimeSettingsService {
             .orElseThrow(() -> new IllegalArgumentException("Session not found: " + sessionId));
     }
 
+    private SessionEntity getSessionForUpdate(UUID sessionId) {
+        return sessionRepository.findByIdForUpdate(sessionId)
+            .filter(this::isVisibleToCurrentUser)
+            .orElseThrow(() -> new IllegalArgumentException("Session not found: " + sessionId));
+    }
+
     private boolean isVisibleToCurrentUser(SessionEntity session) {
         String scopedUserId = UserContext.scopeUserId();
         return scopedUserId == null || scopedUserId.equals(session.getUserId());
@@ -114,7 +120,7 @@ public class CliRuntimeSettingsService {
 
     @Transactional
     public void setQueuedPrompt(UUID sessionId, String prompt) {
-        getSession(sessionId).setCliStateValue("queuedPrompt", prompt);
+        getSessionForUpdate(sessionId).setCliStateValue("queuedPrompt", prompt);
     }
 
     @Transactional

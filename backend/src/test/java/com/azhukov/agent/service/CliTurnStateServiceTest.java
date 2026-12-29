@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CliTurnStateServiceTest {
@@ -42,7 +44,7 @@ class CliTurnStateServiceTest {
     void setUp() {
         session.setId(SESSION_ID);
         session.setUserId("default");
-        when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdForUpdate(SESSION_ID)).thenReturn(Optional.of(session));
         when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
             TransactionCallback<?> callback = invocation.getArgument(0);
             return callback.doInTransaction(null);
@@ -104,6 +106,29 @@ class CliTurnStateServiceTest {
         assertThat(first).contains("first command");
         assertThat(second).contains("new command").contains("second");
         assertThat(session.getCliStateValue("queuedPrompt")).isNull();
+    }
+
+    @Test
+    void queueReadAndConsumptionShareOneDatabaseTransaction() {
+        session.setCliStateValue("queuedPrompt", "consume atomically");
+
+        ChatRequest applied = service.apply(request("next turn"), SESSION_ID);
+
+        assertThat(applied.message()).contains("consume atomically");
+        assertThat(session.getCliStateValue("queuedPrompt")).isNull();
+        verify(transactionTemplate).execute(any());
+        verify(transactionTemplate, never()).executeWithoutResult(any());
+        verify(sessionRepository).findByIdForUpdate(SESSION_ID);
+    }
+
+    @Test
+    void requestWithoutSessionDoesNotOpenDatabaseTransaction() {
+        ChatRequest request = ChatRequest.simple(null, "first turn", null, null);
+
+        assertThat(service.apply(request, null)).isSameAs(request);
+
+        verify(transactionTemplate, never()).execute(any());
+        verify(sessionRepository, never()).findByIdForUpdate(any());
     }
 
     private static ChatRequest request(String message) {

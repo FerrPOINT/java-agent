@@ -123,6 +123,7 @@ class CliRuntimeSettingsServiceTest {
     @Test
     void setQueuedPromptStoresInCliState() {
         SessionEntity e = givenSession();
+        when(sessionRepository.findByIdForUpdate(SESSION_ID)).thenReturn(Optional.of(e));
 
         service.setQueuedPrompt(SESSION_ID, "hello");
 

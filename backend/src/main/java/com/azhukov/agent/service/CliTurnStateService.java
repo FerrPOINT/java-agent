@@ -21,20 +21,21 @@ public class CliTurnStateService {
     private final CliStateApplier cliStateApplier;
 
     public ChatRequest apply(ChatRequest request, UUID sessionId) {
-        SessionEntity session = sessionId == null ? null : transactionTemplate.execute(status -> {
-            SessionEntity found = sessionRepository.findById(sessionId).orElse(null);
-            if (found != null) {
-                Hibernate.initialize(found.getCliState());
-            }
-            return found;
-        });
-
-        CliStateApplier.AppliedState applied = cliStateApplier.apply(request, session);
-        if (session != null && applied.queuedPromptConsumed()) {
-            transactionTemplate.executeWithoutResult(status ->
-                sessionRepository.findById(sessionId)
-                    .ifPresent(found -> found.removeCliStateValue("queuedPrompt")));
+        if (sessionId == null) {
+            return cliStateApplier.apply(request, null).request();
         }
-        return applied.request();
+
+        return transactionTemplate.execute(status -> {
+            SessionEntity session = sessionRepository.findByIdForUpdate(sessionId).orElse(null);
+            if (session != null) {
+                Hibernate.initialize(session.getCliState());
+            }
+
+            CliStateApplier.AppliedState applied = cliStateApplier.apply(request, session);
+            if (session != null && applied.queuedPromptConsumed()) {
+                session.removeCliStateValue("queuedPrompt");
+            }
+            return applied.request();
+        });
     }
 }

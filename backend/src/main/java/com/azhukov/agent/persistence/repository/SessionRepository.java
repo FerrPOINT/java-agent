@@ -19,6 +19,10 @@ import jakarta.transaction.Transactional;
 
 @Repository
 public interface SessionRepository extends JpaRepository<SessionEntity, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from SessionEntity s where s.id = :sessionId")
+    Optional<SessionEntity> findByIdForUpdate(@Param("sessionId") UUID sessionId);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_READ)
     @Query("select s.id from SessionEntity s where s.id = :sessionId")
     Optional<UUID> findUsageParentId(@Param("sessionId") UUID sessionId);

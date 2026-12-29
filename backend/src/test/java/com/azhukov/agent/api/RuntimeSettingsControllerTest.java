@@ -7,7 +7,6 @@ import com.azhukov.agent.config.AgentProperties;
 import com.azhukov.agent.core.memory.MemoryProvider;
 import com.azhukov.agent.core.security.UserContext;
 import com.azhukov.agent.core.security.UrlSafetyHandler;
-import com.azhukov.agent.core.agent.SessionTurnLockManager;
 import com.azhukov.agent.service.AgentRuntimeService;
 import com.azhukov.agent.service.CliRuntimeSettingsService;
 import com.azhukov.agent.service.RuntimeConfigService;
@@ -27,7 +26,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,7 +33,6 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -56,7 +53,6 @@ class RuntimeSettingsControllerTest {
 
     private MockMvc mockMvc;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private SessionTurnLockManager sessionTurnLockManager;
 
     @Mock private CliRuntimeSettingsService cliRuntimeSettingsService;
     @Mock private MemoryProvider memoryProvider;
@@ -71,7 +67,6 @@ class RuntimeSettingsControllerTest {
     @BeforeEach
     void setUp() {
         properties = new AgentProperties();
-        sessionTurnLockManager = new SessionTurnLockManager();
         RuntimeSettingsController controller = new RuntimeSettingsController(
             cliRuntimeSettingsService,
             properties,
@@ -80,8 +75,7 @@ class RuntimeSettingsControllerTest {
             transcriptionService,
             runtimeConfigService,
             agentRuntimeService,
-            urlSafetyHandler,
-            sessionTurnLockManager
+            urlSafetyHandler
         );
         lenient().when(ttsService.isAvailable()).thenReturn(true);
         lenient().when(transcriptionService.isAvailable()).thenReturn(true);
@@ -534,11 +528,7 @@ class RuntimeSettingsControllerTest {
 
     @Test
     void queuePromptReturns200() throws Exception {
-        AtomicBoolean calledUnderTurnLock = new AtomicBoolean();
-        doAnswer(invocation -> {
-            calledUnderTurnLock.set(sessionTurnLockManager.isBusy(invocation.getArgument(0)));
-            return null;
-        }).when(cliRuntimeSettingsService).setQueuedPrompt(SESSION_ID, "queued prompt");
+        doNothing().when(cliRuntimeSettingsService).setQueuedPrompt(SESSION_ID, "queued prompt");
 
         mockMvc.perform(post("/api/v1/agent/queue")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -548,7 +538,6 @@ class RuntimeSettingsControllerTest {
             .andExpect(status().isOk());
 
         verify(cliRuntimeSettingsService).setQueuedPrompt(SESSION_ID, "queued prompt");
-        assertThat(calledUnderTurnLock).isTrue();
     }
 
     // ── Browser CDP ──

@@ -244,6 +244,7 @@ private final ScheduledExecutorService executor = Executors.newSingleThreadSched
 - Virtual threads для tool execution (`Executors.newVirtualThreadPerTaskExecutor()`).
 - `ConcurrentHashMap` для session-scoped state (interrupts, steer buffers, typing).
 - Per-session `ReentrantLock` в `DefaultAgentRuntime` для concurrent turn protection.
+- `queuedPrompt` is consumed once at turn preparation. Queue writes and read/consume share a short transaction protected by a pessimistic session-row lock; do not hold the turn lock around `/agent/queue` or split queue consumption across transactions. A prompt queued during an active turn belongs to the next turn.
 - `ConcurrentLinkedDeque` для process output buffers (ProcessTool).
 - `ScheduledExecutorService` для background tasks (review, typing, reconnect) — daemon threads.
 - `TransactionTemplate` для programmatic transactions in streaming (не `@Transactional` — self-invocation).

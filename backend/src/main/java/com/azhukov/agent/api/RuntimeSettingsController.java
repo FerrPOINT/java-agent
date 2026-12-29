@@ -20,7 +20,6 @@ import com.azhukov.agent.api.dto.VoiceModeRequest;
 import com.azhukov.agent.client.langchain4j.ErrorClassifier.ErrorType;
 import com.azhukov.agent.config.AgentProperties;
 import com.azhukov.agent.core.agent.ResponseRecoveryPolicy;
-import com.azhukov.agent.core.agent.SessionTurnLockManager;
 import com.azhukov.agent.core.memory.MemoryProvider;
 import com.azhukov.agent.core.security.UserContext;
 import com.azhukov.agent.core.security.UrlSafetyHandler;
@@ -63,7 +62,6 @@ public class RuntimeSettingsController {
     private final RuntimeConfigService runtimeConfigService;
     private final AgentRuntimeService agentRuntimeService;
     private final UrlSafetyHandler urlSafetyHandler;
-    private final SessionTurnLockManager sessionTurnLockManager;
 
     // ── Config ──
 
@@ -261,10 +259,7 @@ public class RuntimeSettingsController {
     public ResponseEntity<Void> queuePrompt(@Valid @RequestBody QueueRequest body) {
         UUID sessionId = UUID.fromString(body.sessionId());
         String queued = body.queued();
-        sessionTurnLockManager.withTurn(sessionId, () -> {
-            cliRuntimeSettingsService.setQueuedPrompt(sessionId, queued);
-            return null;
-        });
+        cliRuntimeSettingsService.setQueuedPrompt(sessionId, queued);
         return ResponseEntity.ok().build();
     }
 
