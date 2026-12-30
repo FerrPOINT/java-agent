@@ -503,14 +503,14 @@ Compose project по правилам Base [LOCAL_GROUPS.md](../services-base/de
 - Каждый багфикс — regression-тест; каждая backend refuse-ветка — lane в бот-классификаторе ошибок; enum-сравнения провайдер-мета — оба регистра.
 - Ratchet в CI (job `docs`): нарушения документации и LINE-покрытие не могут деградировать ниже baseline (`docs/standards/coverage-baseline.json`); baseline растёт только вместе с тестами.
 
-GitHub Actions прогоняет README-evidence, docs-ratchet, tests, bootJar build и Markdown/YAML lint; Docker Compose E2E и smoke запускаются локально по необходимости.
+В Forge выполняйте README-evidence, docs-ratchet, тесты, `bootJar` и Markdown/YAML lint на точном SHA. Docker Compose E2E и smoke запускайте явно по инструкциям проекта.
 
 ### Проверки без неявного долгого прогона
 
 Обычные `test`, `check` и coverage используют быстрый набор. Долгие интеграционные
 проверки и реальные ожидания retry/timeout сохраняются в `slowTest` и запускаются
-только вручную: `./gradlew :backend:slowTest` либо через GitHub Actions
-`Manual slow integration`. В release verifier для этого нужен явный `--run-slow`;
+по явному запуску в Forge или локально командой `./gradlew :backend:slowTest`.
+В release verifier для этого нужен явный `--run-slow`;
 по умолчанию этап отмечается `NOT_RUN`. Live/E2E также требуют явного запуска.
 
 Для быстрого backend-набора зафиксирован измеренный coverage baseline 79,05%;
