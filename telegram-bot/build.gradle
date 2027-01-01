@@ -64,9 +64,9 @@ dependencies {
     testAnnotationProcessor 'org.projectlombok:lombok:1.18.48'
 
     // MapStruct
-    implementation 'org.mapstruct:mapstruct:1.6.3'
+    implementation 'org.mapstruct:mapstruct:1.7.0'
     annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
-    testCompileOnly 'org.mapstruct:mapstruct:1.6.3'
+    testCompileOnly 'org.mapstruct:mapstruct:1.7.0'
     testAnnotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
 
     // h10: shared DTOs/mapper/REST client factory instead of the phantom backend dependency
